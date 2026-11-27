@@ -12,11 +12,14 @@ bun run test
 bun run dev
 ```
 
-Try the local endpoint with a saved game ID:
+Open the local homepage and enter a saved game ID:
 
 ```text
-http://localhost:8787/import/12345
+http://localhost:8787/
 ```
+
+The result page displays a QR code containing the BG Stats import URL, along
+with a direct link in case the page is already open on the importing device.
 
 ## Deployment
 

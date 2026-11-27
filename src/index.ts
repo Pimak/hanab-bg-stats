@@ -2,9 +2,101 @@ import { createBgStatsUrl } from "./bgstats.ts";
 import { getHanabGame } from "./hanab.ts";
 
 const GAME_PATH = /^\/import\/(\d+)$/u;
+const QR_CODE_BASE_URL = "https://api.qrserver.com/v1/create-qr-code/";
 
 function jsonError(message: string, status: number): Response {
   return Response.json({ error: message }, { status });
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function page(content: string, title = "Hanab Live → BG Stats"): Response {
+  return new Response(
+    `<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f0e8">
+    <title>${escapeHtml(title)}</title>
+    <style>
+      :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f5f0e8; color: #18212b; }
+      * { box-sizing: border-box; }
+      body { min-height: 100svh; margin: 0; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 15% 10%, #fffaf0 0, transparent 32rem), #f5f0e8; }
+      main { width: min(100%, 480px); }
+      .brand { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 28px; color: #526170; font-size: .8rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+      .brand-mark { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 9px; background: #1e6b5a; color: #fffaf0; font-size: 1rem; letter-spacing: 0; }
+      .card { padding: clamp(28px, 7vw, 48px); border: 1px solid #e4dbce; border-radius: 24px; background: rgba(255, 252, 246, .86); box-shadow: 0 18px 60px rgba(63, 48, 28, .1); }
+      h1 { max-width: 10ch; margin: 0 0 14px; color: #162c3d; font-size: clamp(2.2rem, 8vw, 3.5rem); line-height: .98; letter-spacing: -.055em; }
+      p { margin: 0; color: #66717a; line-height: 1.55; }
+      form { margin-top: 30px; }
+      label { display: block; margin-bottom: 9px; color: #34414b; font-size: .9rem; font-weight: 700; }
+      .input-row { display: flex; gap: 10px; }
+      input { min-width: 0; flex: 1; padding: 14px 16px; border: 1px solid #cfc6b9; border-radius: 12px; background: #fffdf9; color: #18212b; font: inherit; font-size: 1.05rem; outline: none; }
+      input:focus-visible { border-color: #1e6b5a; box-shadow: 0 0 0 4px rgba(30, 107, 90, .15); }
+      button { padding: 14px 18px; border: 0; border-radius: 12px; background: #1e6b5a; color: white; font: inherit; font-weight: 750; cursor: pointer; }
+      button:hover { background: #175747; }
+      button:focus-visible, a:focus-visible { outline: 3px solid #e1a44c; outline-offset: 3px; }
+      .hint { margin-top: 12px; font-size: .8rem; }
+      .qr-card { text-align: center; }
+      .qr-card h1 { max-width: none; font-size: clamp(2rem, 7vw, 3rem); }
+      .qr-frame { display: inline-block; margin: 28px 0 18px; padding: 16px; border: 1px solid #e4dbce; border-radius: 18px; background: white; }
+      .qr { display: block; width: min(100%, 280px); height: auto; aspect-ratio: 1; }
+      .game-id { margin-top: 8px; color: #1e6b5a; font-weight: 800; }
+      .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 24px; font-size: .9rem; }
+      a { color: #1e6b5a; font-weight: 750; }
+      .error { margin-top: 24px; padding: 13px 15px; border-radius: 12px; background: #fff0eb; color: #a33d2e; font-size: .9rem; }
+      @media (max-width: 430px) { .input-row { flex-direction: column; } button { width: 100%; } }
+    </style>
+  </head>
+  <body>${content}</body>
+</html>`,
+    { headers: { "content-type": "text/html; charset=UTF-8" } },
+  );
+}
+
+function homePage(): Response {
+  return page(`<main>
+  <div class="brand"><span class="brand-mark" aria-hidden="true">↗</span> Hanab Live bridge</div>
+  <section class="card">
+    <h1>Importer une partie</h1>
+    <p>Entrez le numéro d’une partie Hanab Live pour générer un QR code BG Stats.</p>
+    <form action="/import" method="get">
+      <label for="game-id">Numéro de partie</label>
+      <div class="input-row">
+        <input id="game-id" name="gameId" type="text" inputmode="numeric" pattern="[0-9]+" placeholder="ex. 123456" required autofocus>
+        <button type="submit">Afficher le QR</button>
+      </div>
+      <p class="hint">Le QR code contiendra les données de la partie, prêtes à importer.</p>
+    </form>
+  </section>
+</main>`);
+}
+
+function importPage(gameId: number, bgStatsUrl: string): Response {
+  const qrUrl = new URL(QR_CODE_BASE_URL);
+  qrUrl.searchParams.set("size", "600x600");
+  qrUrl.searchParams.set("margin", "12");
+  qrUrl.searchParams.set("data", bgStatsUrl);
+  return page(`<main>
+  <div class="brand"><span class="brand-mark" aria-hidden="true">↗</span> Hanab Live bridge</div>
+  <section class="card qr-card">
+    <h1>Scannez pour importer</h1>
+    <p>La partie <span class="game-id">#${gameId}</span> est prête dans BG Stats.</p>
+    <div class="qr-frame">
+      <img class="qr" src="${escapeHtml(qrUrl.toString())}" alt="QR code pour importer la partie ${gameId} dans BG Stats" width="600" height="600">
+    </div>
+    <p>Ouvrez BG Stats sur votre téléphone puis scannez ce code.</p>
+    <div class="actions"><a href="${escapeHtml(bgStatsUrl)}">Ouvrir directement dans BG Stats</a><a href="/">Nouvelle partie</a></div>
+  </section>
+</main>`, "Importer dans BG Stats");
 }
 
 export default {
@@ -17,6 +109,18 @@ export default {
       return Response.json({ ok: true });
     }
 
+    if (url.pathname === "/") {
+      return homePage();
+    }
+
+    if (url.pathname === "/import") {
+      const gameId = url.searchParams.get("gameId");
+      if (gameId !== null && /^\d+$/u.test(gameId)) {
+        return Response.redirect(new URL(`/import/${gameId}`, url).toString(), 303);
+      }
+      return page(`<main><section class="card"><h1>Numéro invalide</h1><p class="error">Saisissez un numéro de partie composé uniquement de chiffres.</p><div class="actions"><a href="/">Retour à l’accueil</a></div></section></main>`, "Numéro invalide");
+    }
+
     const match = GAME_PATH.exec(url.pathname);
     if (match === null) {
       return jsonError("Use /import/{gameId}.", 404);
@@ -25,7 +129,7 @@ export default {
     const gameId = Number(match[1]);
     try {
       const { replay, summary } = await getHanabGame(gameId);
-      return Response.redirect(createBgStatsUrl(gameId, replay, summary), 302);
+      return importPage(gameId, createBgStatsUrl(gameId, replay, summary));
     } catch (error) {
       const message = error instanceof Error ? error.message : "Import failed.";
       return jsonError(message, 502);
