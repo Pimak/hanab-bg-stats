@@ -1,0 +1,36 @@
+import { describe, expect, test } from "vitest";
+import { createBgStatsUrl } from "../src/bgstats.ts";
+
+const replay = {
+  playerNames: ["Alice", "Bob"],
+  options: { variantId: 1 },
+} as const;
+
+const summary = {
+  gameId: 42,
+  score: 25,
+  endCondition: "normal",
+  startedAt: "2026-11-27T12:00:00.000Z",
+  finishedAt: "2026-11-27T12:42:00.000Z",
+} as const;
+
+describe("BG Stats export", () => {
+  test("creates an import URL from a Hanab Live game", () => {
+    const url = createBgStatsUrl(42, replay, summary);
+    const data = JSON.parse(new URL(url).searchParams.get("data")!);
+
+    expect(data).toMatchObject({
+      sourceName: "Hanab Live",
+      sourcePlayId: "42",
+      playDate: "2026-11-27 12:00:00",
+      durationMin: 42,
+      game: {
+        name: "Hanabi",
+        sourceGameId: "hanab-live-variant-1",
+      },
+    });
+    expect(data.players.every((player: { winner: boolean }) => player.winner)).toBe(
+      true,
+    );
+  });
+});
