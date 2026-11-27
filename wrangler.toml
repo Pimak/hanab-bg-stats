@@ -1,4 +1,4 @@
-name = "hanab-bgstats-bridge"
+name = "hanab-bgstats"
 main = "src/index.ts"
 compatibility_date = "2026-11-27"
 
