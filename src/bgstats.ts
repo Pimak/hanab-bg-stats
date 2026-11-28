@@ -96,3 +96,65 @@ export function createBgStatsBulkUrl(plays: readonly BgStatsPlay[]): string {
   url.searchParams.set("data", JSON.stringify(plays));
   return url.toString();
 }
+
+function createUuid(): string {
+  return crypto.randomUUID().toUpperCase();
+}
+
+export function createBgStatsExportFile(plays: readonly BgStatsPlay[]): string {
+  const games = plays.map((play, index) => ({
+    id: index + 1,
+    uuid: createUuid(),
+    noPoints: play.game.noPoints,
+    highestWins: play.game.highestWins,
+    cooperative: play.players.every((player) => player.winner),
+    modificationDate: play.playDate,
+    name: play.game.name,
+  }));
+  const gameIds = new Map(games.map((game, index) => [plays[index]!.game.sourceGameId, game.id]));
+  const playerNames = [...new Set(plays.flatMap((play) => play.players.map((player) => player.name)))];
+  const players = playerNames.map((name, index) => ({
+    id: index + 1,
+    isAnonymous: false,
+    modificationDate: plays[0]?.playDate ?? "",
+    name,
+    uuid: createUuid(),
+  }));
+  const playerIds = new Map(players.map((player) => [player.name, player.id]));
+  const exportedPlays = plays.map((play, index) => ({
+    uuid: createUuid(),
+    ignored: false,
+    rating: 0,
+    scoringSetting: 0,
+    playerScores: play.players.map((player, seatOrder) => ({
+      winner: player.winner,
+      seatOrder,
+      score: String(player.score),
+      startPlayer: player.startPlayer,
+      playerRefId: playerIds.get(player.name)!,
+      rank: player.rank ?? 0,
+      newPlayer: true,
+    })),
+    modificationDate: play.playDate,
+    playDate: play.playDate,
+    entryDate: play.playDate,
+    manualWinner: false,
+    locationRefId: 0,
+    rounds: 0,
+    usesTeams: false,
+    bggId: 0,
+    playImages: "[]",
+    ...(play.durationMin === undefined ? {} : { durationMin: play.durationMin }),
+    gameRefId: gameIds.get(play.game.sourceGameId)!,
+    sourcePlayId: play.sourcePlayId,
+  }));
+
+  return JSON.stringify({
+    challenges: [],
+    userInfo: { meRefId: 0 },
+    games,
+    plays: exportedPlays,
+    locations: [],
+    players,
+  });
+}

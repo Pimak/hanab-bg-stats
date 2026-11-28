@@ -1,7 +1,8 @@
-import { createBgStatsBulkUrl, createBgStatsUrl, createBgStatsPlay } from "./bgstats.ts";
+import { createBgStatsExportFile, createBgStatsUrl, createBgStatsPlay, type BgStatsPlay } from "./bgstats.ts";
 import { getHanabGame, getHanabHistory, type HanabGameSummary } from "./hanab.ts";
 
 const GAME_PATH = /^\/import\/(\d+)$/u;
+const EXPORT_DATA_PATH = /^\/export\/data\/(\d+)$/u;
 const SHARE_PATH = /^\/share\/([a-f0-9-]+)$/u;
 const QR_CODE_BASE_URL = "https://api.qrserver.com/v1/create-qr-code/";
 
@@ -169,21 +170,86 @@ function importPage(gameId: number, bgStatsUrl: string): Response {
 </main>`, "Importer dans BG Stats");
 }
 
-function bulkImportPage(gameCount: number, bgStatsUrl: string, qrTarget: string): Response {
-  const qrUrl = new URL(QR_CODE_BASE_URL);
-  qrUrl.searchParams.set("size", "600x600");
-  qrUrl.searchParams.set("margin", "12");
-  qrUrl.searchParams.set("data", qrTarget);
-  return page(`<main><div class="brand"><span class="brand-mark" aria-hidden="true">↗</span> Hanab Live bridge</div>
-  <section class="card qr-card"><h1>Scannez pour importer</h1><p><span class="game-id">${gameCount} parties</span> sont prêtes dans BG Stats.</p>
-  <div class="qr-frame"><img class="qr" src="${escapeHtml(qrUrl.toString())}" alt="QR code pour importer ${gameCount} parties dans BG Stats" width="600" height="600"></div>
-  <p>Ouvrez BG Stats sur votre téléphone puis scannez ce code.</p><div class="actions"><a href="${escapeHtml(bgStatsUrl)}">Ouvrir directement dans BG Stats</a><a href="/">Nouvelle sélection</a></div></section></main>`, "Importer dans BG Stats");
+function bulkExportPage(gameIds: readonly number[]): Response {
+  return page(`<main>
+  <div class="brand"><span class="brand-mark" aria-hidden="true">↗</span> Hanab Live bridge</div>
+  <section class="card">
+    <h1>Préparation de l’export</h1>
+    <p id="export-status">Préparation de ${gameIds.length} parties…</p>
+    <p id="export-error" class="error" hidden></p>
+  </section>
+</main><script>
+  const gameIds = ${JSON.stringify(gameIds)};
+  const status = document.getElementById("export-status");
+  const errorBox = document.getElementById("export-error");
+
+  async function getPlay(gameId) {
+    const response = await fetch("/export/data/" + gameId);
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || "Export impossible.");
+    return payload;
+  }
+
+  function resultPage(gameCount, downloadUrl, shareUrl) {
+    const qrUrl = new URL("${QR_CODE_BASE_URL}");
+    qrUrl.searchParams.set("size", "600x600");
+    qrUrl.searchParams.set("margin", "12");
+    qrUrl.searchParams.set("data", shareUrl);
+    document.body.innerHTML = \`<main><div class="brand"><span class="brand-mark" aria-hidden="true">↗</span> Hanab Live bridge</div>
+      <section class="card qr-card"><h1>Scannez pour importer</h1><p><span class="game-id">\${gameCount} parties</span> sont prêtes dans BG Stats.</p>
+      <div class="qr-frame"><img class="qr" src="\${qrUrl}" alt="QR code pour importer \${gameCount} parties dans BG Stats" width="600" height="600"></div>
+      <p>Scannez le code pour télécharger le fichier, puis ouvrez-le avec BG Stats.</p><div class="actions"><a href="\${downloadUrl}">Télécharger le fichier BG Stats</a><a href="/">Nouvelle sélection</a></div></section></main>\`;
+  }
+
+  (async () => {
+    try {
+      const plays = [];
+      for (let index = 0; index < gameIds.length; index += 5) {
+        const batch = gameIds.slice(index, index + 5);
+        plays.push(...await Promise.all(batch.map(getPlay)));
+        status.textContent = (index + batch.length) + " / " + gameIds.length + " parties préparées…";
+      }
+      const shareResponse = await fetch("/share", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(plays) });
+      const sharePayload = await shareResponse.json();
+      if (!shareResponse.ok) throw new Error(sharePayload.error || "Impossible de créer le lien de partage.");
+      resultPage(plays.length, sharePayload.shareUrl, sharePayload.shareUrl);
+    } catch (error) {
+      errorBox.hidden = false;
+      errorBox.textContent = error instanceof Error ? error.message : "Export impossible.";
+      status.textContent = "L’export a échoué.";
+    }
+  })();
+</script>`, "Exporter les parties");
 }
 
 export default {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (request.method !== "GET") {
+      if (request.method === "POST" && url.pathname === "/share") {
+        let plays: unknown;
+        try {
+          plays = await request.json();
+        } catch {
+          return jsonError("Fichier d’export invalide.", 400);
+        }
+        if (!Array.isArray(plays) || plays.length === 0 || plays.length > 100) {
+          return jsonError("La sélection doit contenir entre 1 et 100 parties.", 400);
+        }
+        const exportFile = createBgStatsExportFile(plays as readonly BgStatsPlay[]);
+        const shareUrl = new URL(`/share/${crypto.randomUUID()}`, url);
+        await caches.default.put(
+          shareUrl,
+          new Response(exportFile, {
+            headers: {
+              "cache-control": "public, max-age=604800",
+              "content-disposition": 'attachment; filename="hanab-live-plays.json"',
+              "content-type": "application/json; charset=UTF-8",
+            },
+          }),
+        );
+        return Response.json({ shareUrl: shareUrl.toString() });
+      }
       return jsonError("Only GET is supported.", 405);
     }
     if (url.pathname === "/health") {
@@ -220,20 +286,17 @@ export default {
       if (gameIds.length === 0) {
         return page(`<main><section class="card"><h1>Aucune partie sélectionnée</h1><p class="error">Sélectionnez au moins une partie à importer.</p><div class="actions"><a href="/">Retour à l’accueil</a></div></section></main>`, "Aucune sélection");
       }
+      return bulkExportPage(gameIds);
+    }
+
+    const exportDataMatch = EXPORT_DATA_PATH.exec(url.pathname);
+    if (exportDataMatch !== null) {
+      const gameId = Number(exportDataMatch[1]);
       try {
-        const plays = await Promise.all(gameIds.map(async (gameId) => {
-          const { replay, summary } = await getHanabGame(gameId);
-          return createBgStatsPlay(gameId, replay, summary);
-        }));
-        const bgStatsUrl = createBgStatsBulkUrl(plays);
-        const shareUrl = new URL(`/share/${crypto.randomUUID()}`, url);
-        await caches.default.put(
-          shareUrl,
-          new Response(bgStatsUrl, {
-            headers: { "cache-control": "public, max-age=604800", "content-type": "text/plain; charset=UTF-8" },
-          }),
-        );
-        return bulkImportPage(plays.length, bgStatsUrl, shareUrl.toString());
+        const { replay, summary } = await getHanabGame(gameId);
+        return Response.json(createBgStatsPlay(gameId, replay, summary), {
+          headers: { "cache-control": "private, max-age=300" },
+        });
       } catch (error) {
         const message = error instanceof Error ? error.message : "Export impossible.";
         return jsonError(message, 502);
@@ -246,7 +309,7 @@ export default {
       if (shareResponse === undefined) {
         return page(`<main><section class="card"><h1>Lien expiré</h1><p class="error">Ce lien de partage n’est plus disponible.</p><div class="actions"><a href="/">Retour à l’accueil</a></div></section></main>`, "Lien expiré");
       }
-      return Response.redirect(await shareResponse.text(), 302);
+      return shareResponse;
     }
 
     const match = GAME_PATH.exec(url.pathname);
