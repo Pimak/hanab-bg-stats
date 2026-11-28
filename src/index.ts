@@ -244,7 +244,7 @@ export default {
             headers: {
               "cache-control": "public, max-age=604800",
               "content-disposition": 'attachment; filename="hanab-live-plays.bgsplay"',
-              "content-type": "application/json; charset=UTF-8",
+              "content-type": "application/octet-stream",
             },
           }),
         );
