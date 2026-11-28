@@ -102,15 +102,29 @@ export function createBgStatsBulkUrl(plays: readonly BgStatsPlay[]): string {
   return url.toString();
 }
 
-function createUuid(): string {
-  return crypto.randomUUID().toUpperCase();
+function stableUuid(value: string): string {
+  // BG Stats uses UUIDs to recognise objects across file imports. Keep the
+  // UUID deterministic so importing the same Hanab Live data is idempotent.
+  let hash = 2166136261;
+  const hashes: number[] = [];
+  for (let seed = 0; seed < 4; seed += 1) {
+    hash = (2166136261 ^ (seed * 0x9e3779b9)) >>> 0;
+    for (let index = 0; index < value.length; index += 1) {
+      hash ^= value.charCodeAt(index);
+      hash = Math.imul(hash, 16777619) >>> 0;
+    }
+    hashes.push(hash);
+  }
+
+  const hex = hashes.map((part) => part.toString(16).padStart(8, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-${(8 | (Number.parseInt(hex.slice(16, 17), 16) & 3)).toString(16)}${hex.slice(17, 20)}-${hex.slice(20, 32)}`.toUpperCase();
 }
 
 export function createBgStatsExportFile(plays: readonly BgStatsPlay[]): string {
   const uniqueGames = [...new Map(plays.map((play) => [play.game.sourceGameId, play])).values()];
   const games = uniqueGames.map((play, index) => ({
     id: index + 1,
-    uuid: createUuid(),
+    uuid: stableUuid(`game:${play.game.sourceGameId}`),
     noPoints: play.game.noPoints,
     highestWins: play.game.highestWins,
     cooperative: play.players.every((player) => player.winner),
@@ -124,11 +138,11 @@ export function createBgStatsExportFile(plays: readonly BgStatsPlay[]): string {
     isAnonymous: false,
     modificationDate: plays[0]?.playDate ?? "",
     name,
-    uuid: createUuid(),
+    uuid: stableUuid(`player:${name.trim().normalize("NFKC").toLocaleLowerCase()}`),
   }));
   const playerIds = new Map(players.map((player) => [player.name, player.id]));
   const exportedPlays = plays.map((play, index) => ({
-    uuid: createUuid(),
+    uuid: stableUuid(`play:${play.sourceName}:${play.sourcePlayId}`),
     ignored: false,
     rating: 0,
     scoringSetting: 0,
@@ -162,7 +176,7 @@ export function createBgStatsExportFile(plays: readonly BgStatsPlay[]): string {
     plays: exportedPlays,
     locations: [{
       id: BG_STATS_LOCATION_ID,
-      uuid: createUuid(),
+      uuid: stableUuid(`location:${BG_STATS_LOCATION_NAME}`),
       modificationDate: plays[0]?.playDate ?? "",
       name: BG_STATS_LOCATION_NAME,
     }],

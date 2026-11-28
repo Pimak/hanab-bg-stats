@@ -243,7 +243,7 @@ export default {
           new Response(exportFile, {
             headers: {
               "cache-control": "public, max-age=604800",
-              "content-disposition": 'attachment; filename="hanab-live-plays.json"',
+              "content-disposition": 'attachment; filename="hanab-live-plays.bgsplay"',
               "content-type": "application/json; charset=UTF-8",
             },
           }),

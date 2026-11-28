@@ -86,4 +86,18 @@ describe("BG Stats export", () => {
     expect(standardPlay.game.sourceGameId).toBe(rainbowPlay.game.sourceGameId);
     expect(standardPlay.board).not.toBe(rainbowPlay.board);
   });
+
+  test("keeps object UUIDs stable across identical exports", () => {
+    const play = JSON.parse(
+      new URL(createBgStatsUrl(42, replay, summary)).searchParams.get("data")!,
+    );
+    const first = JSON.parse(createBgStatsExportFile([play]));
+    const second = JSON.parse(createBgStatsExportFile([play]));
+
+    expect(second.games[0].uuid).toBe(first.games[0].uuid);
+    expect(second.players.map((player: { uuid: string }) => player.uuid)).toEqual(
+      first.players.map((player: { uuid: string }) => player.uuid),
+    );
+    expect(second.plays[0].uuid).toBe(first.plays[0].uuid);
+  });
 });
