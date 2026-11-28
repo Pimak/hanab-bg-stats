@@ -12,7 +12,7 @@ interface BgStatsPlayer {
   readonly rank?: number;
 }
 
-interface BgStatsPlay {
+export interface BgStatsPlay {
   readonly sourceName: string;
   readonly sourcePlayId: string;
   readonly playDate: string;
@@ -46,11 +46,11 @@ function getDurationMin(summary: HanabGameSummary): number | undefined {
   return Math.max(1, Math.round(durationMs / 60_000));
 }
 
-export function createBgStatsUrl(
+export function createBgStatsPlay(
   gameId: number,
   replay: HanabExport,
   summary: HanabGameSummary,
-): string {
+): BgStatsPlay {
   const winner = summary.endCondition === "normal";
   const durationMin = getDurationMin(summary);
   const play: BgStatsPlay = {
@@ -74,7 +74,21 @@ export function createBgStatsUrl(
     })),
   };
 
+  return play;
+}
+
+export function createBgStatsUrl(
+  gameId: number,
+  replay: HanabExport,
+  summary: HanabGameSummary,
+): string {
   const url = new URL(BG_STATS_IMPORT_URL);
-  url.searchParams.set("data", JSON.stringify(play));
+  url.searchParams.set("data", JSON.stringify(createBgStatsPlay(gameId, replay, summary)));
+  return url.toString();
+}
+
+export function createBgStatsBulkUrl(plays: readonly BgStatsPlay[]): string {
+  const url = new URL(BG_STATS_IMPORT_URL);
+  url.searchParams.set("data", JSON.stringify(plays));
   return url.toString();
 }

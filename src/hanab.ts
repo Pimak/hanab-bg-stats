@@ -13,6 +13,7 @@ export interface HanabGameSummary {
   readonly endCondition: string;
   readonly startedAt: string;
   readonly finishedAt: string;
+  readonly playerNames?: readonly string[];
 }
 
 interface GamePage {
@@ -52,4 +53,16 @@ export async function getHanabGame(gameId: number): Promise<{
   }
 
   return { replay, summary };
+}
+
+export async function getHanabHistory(
+  username: string,
+): Promise<readonly HanabGameSummary[]> {
+  const historyUrl = new URL(
+    `/api/v1/history/${encodeURIComponent(username)}`,
+    HANAB_BASE_URL,
+  );
+  historyUrl.searchParams.set("limit", "100");
+  const page = await getJson<GamePage>(historyUrl);
+  return page.games.slice(0, 100);
 }

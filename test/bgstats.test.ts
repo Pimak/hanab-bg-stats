@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createBgStatsUrl } from "../src/bgstats.ts";
+import { createBgStatsBulkUrl, createBgStatsUrl } from "../src/bgstats.ts";
 
 const replay = {
   playerNames: ["Alice", "Bob"],
@@ -32,5 +32,16 @@ describe("BG Stats export", () => {
     expect(data.players.every((player: { winner: boolean }) => player.winner)).toBe(
       true,
     );
+  });
+
+  test("creates a multi-play import URL", () => {
+    const url = createBgStatsBulkUrl([
+      JSON.parse(new URL(createBgStatsUrl(42, replay, summary)).searchParams.get("data")!),
+      JSON.parse(new URL(createBgStatsUrl(43, replay, { ...summary, gameId: 43 })).searchParams.get("data")!),
+    ]);
+    const data = JSON.parse(new URL(url).searchParams.get("data")!);
+
+    expect(data).toHaveLength(2);
+    expect(data.map((play: { sourcePlayId: string }) => play.sourcePlayId)).toEqual(["42", "43"]);
   });
 });
