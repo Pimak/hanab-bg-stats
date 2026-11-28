@@ -66,11 +66,7 @@ function page(content: string, title = SITE_NAME): Response {
       a { color: #1e6b5a; font-weight: 750; }
       .error { margin-top: 24px; padding: 13px 15px; border-radius: 12px; background: #fff0eb; color: #a33d2e; font-size: .9rem; }
       .secondary-form { margin-top: 28px; padding-top: 24px; border-top: 1px solid #e4dbce; }
-      .link-section { margin-top: 28px; padding-top: 24px; border-top: 1px solid #e4dbce; }
-      .link-section h2 { margin: 0 0 12px; color: #34414b; font-size: .9rem; }
-      .quick-links { display: flex; flex-wrap: wrap; gap: 10px; }
-      .quick-link { display: inline-flex; align-items: center; padding: 12px 14px; border: 1px solid #cfc6b9; border-radius: 12px; background: transparent; color: #1e6b5a; font-weight: 750; text-decoration: none; }
-      .quick-link:hover { background: #edf4f0; }
+      .plain-link { color: #0000ee; font-weight: 400; text-decoration: underline; }
       .history-page { width: 100%; }
       .history-card { width: 100%; }
       .history-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
@@ -123,13 +119,7 @@ function homePage(): Response {
       </div>
       <p class="hint">Sélectionnez ensuite les parties à importer dans BG Stats.</p>
     </form>
-    <section class="link-section" aria-labelledby="service-links-title">
-      <h2 id="service-links-title">Accéder aux services</h2>
-      <div class="quick-links">
-        <a class="quick-link" href="https://hanab.live">Hanab Live</a>
-        <a class="quick-link" href="https://app.bgstatsapp.com">BG Stats</a>
-      </div>
-    </section>
+    <p class="hint">Pour jouer sur <a class="plain-link" href="https://hanab.live">Hanab Live</a> ou consulter <a class="plain-link" href="https://www.bgstatsapp.com/">BG Stats</a>.</p>
   </section>
 </main>`);
 }
