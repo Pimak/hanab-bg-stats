@@ -44,6 +44,8 @@ function page(content: string, title = "Hanab Live → BG Stats"): Response {
       input:focus-visible { border-color: #1e6b5a; box-shadow: 0 0 0 4px rgba(30, 107, 90, .15); }
       button { padding: 14px 18px; border: 0; border-radius: 12px; background: #1e6b5a; color: white; font: inherit; font-weight: 750; cursor: pointer; }
       button:hover { background: #175747; }
+      button.secondary-button { border: 1px solid #cfc6b9; background: transparent; color: #1e6b5a; }
+      button.secondary-button:hover { background: #edf4f0; }
       button:focus-visible, a:focus-visible { outline: 3px solid #e1a44c; outline-offset: 3px; }
       .hint { margin-top: 12px; font-size: .8rem; }
       .qr-card { text-align: center; }
@@ -56,16 +58,18 @@ function page(content: string, title = "Hanab Live → BG Stats"): Response {
       .error { margin-top: 24px; padding: 13px 15px; border-radius: 12px; background: #fff0eb; color: #a33d2e; font-size: .9rem; }
       .secondary-form { margin-top: 28px; padding-top: 24px; border-top: 1px solid #e4dbce; }
       .history-card { width: min(100%, 760px); }
-      .history-header { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 20px; }
+      .history-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+      .history-header > div { min-width: 0; flex: 1; }
       .history-header h1 { max-width: none; margin-bottom: 0; font-size: clamp(2rem, 6vw, 3rem); }
       .history-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-      .game-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; padding: 14px; border: 1px solid #e4dbce; border-radius: 14px; background: #fffdf9; }
+      .game-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) 72px; align-items: center; gap: 14px; padding: 14px; border: 1px solid #e4dbce; border-radius: 14px; background: #fffdf9; }
       .game-row input { flex: none; width: 20px; height: 20px; accent-color: #1e6b5a; }
-      .game-info { min-width: 0; }
-      .game-title { color: #162c3d; font-weight: 800; }
-      .game-meta { margin-top: 3px; color: #66717a; font-size: .83rem; line-height: 1.4; }
-      .game-score { color: #1e6b5a; font-size: 1.15rem; font-weight: 800; }
+      .game-info { display: block; min-width: 0; }
+      .game-title { display: block; color: #162c3d; font-weight: 800; line-height: 1.35; }
+      .game-meta { display: block; margin-top: 3px; color: #66717a; font-size: .83rem; line-height: 1.4; }
+      .game-score { width: 72px; color: #1e6b5a; font-size: 1.15rem; font-weight: 800; text-align: right; white-space: nowrap; }
       .history-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; }
+      .history-action-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
       .selection-count { color: #66717a; font-size: .85rem; }
       @media (max-width: 540px) { .history-header { align-items: start; flex-direction: column; } .game-row { grid-template-columns: auto 1fr; } .game-score { grid-column: 2; } .history-actions { align-items: stretch; flex-direction: column; } }
       @media (max-width: 430px) { .input-row { flex-direction: column; } button { width: 100%; } }
@@ -118,7 +122,22 @@ function historyPage(username: string, games: readonly HanabGameSummary[]): Resp
   <div class="brand"><span class="brand-mark" aria-hidden="true">↗</span> Hanab Live bridge</div>
   <section class="card history-card">
     <div class="history-header"><div><h1>Vos dernières parties</h1><p>${escapeHtml(username)} · ${games.length} partie${games.length > 1 ? "s" : ""} trouvée${games.length > 1 ? "s" : ""}</p></div><a href="/">Changer de pseudo</a></div>
-    ${games.length === 0 ? '<p>Aucune partie trouvée pour ce pseudo.</p>' : `<form id="export-form" action="/export" method="get"><ul class="history-list">${rows}</ul><div class="history-actions"><span class="selection-count">Cochez les parties à importer.</span><button type="submit">Exporter la sélection</button></div></form>`}
+    ${games.length === 0 ? '<p>Aucune partie trouvée pour ce pseudo.</p>' : `<form id="export-form" action="/export" method="get"><ul class="history-list">${rows}</ul><div class="history-actions"><span id="selection-count" class="selection-count">0 partie sélectionnée.</span><div class="history-action-buttons"><button id="select-all" class="secondary-button" type="button">Tout sélectionner</button><button type="submit">Exporter la sélection</button></div></div></form><script>
+      const checkboxes = [...document.querySelectorAll('#export-form input[type="checkbox"]')];
+      const selectAllButton = document.getElementById('select-all');
+      const selectionCount = document.getElementById('selection-count');
+      const updateSelection = () => {
+        const selected = checkboxes.filter((checkbox) => checkbox.checked).length;
+        selectionCount.textContent = selected + ' partie' + (selected > 1 ? 's' : '') + ' sélectionnée' + (selected > 1 ? 's' : '') + '.';
+        selectAllButton.textContent = selected === checkboxes.length ? 'Tout désélectionner' : 'Tout sélectionner';
+      };
+      selectAllButton.addEventListener('click', () => {
+        const shouldSelect = checkboxes.some((checkbox) => !checkbox.checked);
+        checkboxes.forEach((checkbox) => { checkbox.checked = shouldSelect; });
+        updateSelection();
+      });
+      checkboxes.forEach((checkbox) => checkbox.addEventListener('change', updateSelection));
+    </script>`}
   </section>
 </main>`, "Sélectionner des parties");
 }
