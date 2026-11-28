@@ -1,5 +1,7 @@
 # Hanab Live → BG Stats bridge
 
+[Open the live page](https://hanab-bgstats.pimak.workers.dev/)
+
 This Cloudflare Worker turns a public Hanab Live game ID into a BG Stats import
 URL. It does not store games, require authentication, or use a database.
 
