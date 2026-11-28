@@ -102,7 +102,8 @@ function createUuid(): string {
 }
 
 export function createBgStatsExportFile(plays: readonly BgStatsPlay[]): string {
-  const games = plays.map((play, index) => ({
+  const uniqueGames = [...new Map(plays.map((play) => [play.game.sourceGameId, play])).values()];
+  const games = uniqueGames.map((play, index) => ({
     id: index + 1,
     uuid: createUuid(),
     noPoints: play.game.noPoints,
@@ -111,7 +112,7 @@ export function createBgStatsExportFile(plays: readonly BgStatsPlay[]): string {
     modificationDate: play.playDate,
     name: play.game.name,
   }));
-  const gameIds = new Map(games.map((game, index) => [plays[index]!.game.sourceGameId, game.id]));
+  const gameIds = new Map(games.map((game, index) => [uniqueGames[index]!.game.sourceGameId, game.id]));
   const playerNames = [...new Set(plays.flatMap((play) => play.players.map((player) => player.name)))];
   const players = playerNames.map((name, index) => ({
     id: index + 1,

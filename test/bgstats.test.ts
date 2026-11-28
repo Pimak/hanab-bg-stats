@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createBgStatsBulkUrl, createBgStatsUrl } from "../src/bgstats.ts";
+import { createBgStatsBulkUrl, createBgStatsExportFile, createBgStatsUrl } from "../src/bgstats.ts";
 
 const replay = {
   playerNames: ["Alice", "Bob"],
@@ -44,5 +44,16 @@ describe("BG Stats export", () => {
 
     expect(data).toHaveLength(2);
     expect(data.map((play: { sourcePlayId: string }) => play.sourcePlayId)).toEqual(["42", "43"]);
+  });
+
+  test("shares one game entry for multiple plays of the same game", () => {
+    const data = JSON.parse(createBgStatsExportFile([
+      JSON.parse(new URL(createBgStatsUrl(42, replay, summary)).searchParams.get("data")!),
+      JSON.parse(new URL(createBgStatsUrl(43, replay, { ...summary, gameId: 43 })).searchParams.get("data")!),
+    ]));
+
+    expect(data.games).toHaveLength(1);
+    expect(data.plays).toHaveLength(2);
+    expect(data.plays[0].gameRefId).toBe(data.plays[1].gameRefId);
   });
 });
