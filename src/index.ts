@@ -59,13 +59,46 @@ function favicon(): Response {
 }
 
 function siteBrand(): string {
-  return `<a class="brand" href="/" aria-label="${SITE_NAME} — accueil"><img class="brand-mark" src="/favicon.svg" alt="" aria-hidden="true" width="30" height="30"> ${SITE_NAME}</a>`;
+  return `<a class="brand" href="/" aria-label="${SITE_NAME} — home"><img class="brand-mark" src="/favicon.svg" alt="" aria-hidden="true" width="30" height="30"> ${SITE_NAME}</a>`;
 }
+
+const LOCALE_SCRIPT = `<script>
+(() => {
+  const translations = {
+    fr: {
+      "home": "accueil", "Import a game": "Importer une partie", "Enter a Hanab Live game number to generate a BG Stats QR code.": "Entrez le numéro d’une partie Hanab Live pour générer un QR code BG Stats.", "Game number": "Numéro de partie", "Show QR code": "Afficher le QR", "The QR code will contain the game data, ready to import.": "Le QR code contiendra les données de la partie, prêtes à importer.", "Import multiple games": "Importer plusieurs parties", "Your Hanab Live username": "Votre pseudo Hanab Live", "View history": "Voir l’historique", "Select the games to import into BG Stats.": "Sélectionnez ensuite les parties à importer dans BG Stats.", "Download everything": "Tout télécharger", "Hanab Live username": "Pseudo Hanab Live", "Since": "Depuis le", "Download all games": "Télécharger toutes les parties", "Leave the date empty to include your entire history.": "Laissez la date vide pour inclure tout l’historique.", "Import games from": "Pour importer les parties", "into the": "dans l’application", "Your latest games": "Vos dernières parties", "No games found for this username.": "Aucune partie trouvée pour ce pseudo.", "Select all": "Tout sélectionner", "Download all": "Tout télécharger", "Export selection": "Exporter la sélection", "game selected.": "partie sélectionnée.", "games selected.": "parties sélectionnées.", "Deselect all": "Tout désélectionner", "Scan to import": "Scannez pour importer", "is ready in BG Stats.": "est prête dans BG Stats.", "Open BG Stats on your phone, then scan this code.": "Ouvrez BG Stats sur votre téléphone puis scannez ce code.", "Open directly in BG Stats": "Ouvrir directement dans BG Stats", "Preparing export": "Préparation de l’export", "Preparing": "Préparation de", "games…": "parties…", "Export failed.": "L’export a échoué.", "Invalid number": "Numéro invalide", "Enter a game number containing digits only.": "Saisissez un numéro de partie composé uniquement de chiffres.", "Invalid username": "Pseudo invalide", "Enter a valid Hanab Live username.": "Saisissez un pseudo Hanab Live valide.", "History unavailable": "Historique indisponible", "No game selected": "Aucune partie sélectionnée", "Select at least one game to import.": "Sélectionnez au moins une partie à importer.", "Expired link": "Lien expiré", "This share link is no longer available.": "Ce lien de partage n’est plus disponible.", "Select games": "Sélectionner des parties"
+    }
+  };
+  window.applyLocale = () => {
+    const requested = [...(navigator.languages || []), navigator.language || ""];
+    const locale = requested.map((value) => value.toLowerCase().split("-")[0]).find((value) => value === "fr") || "en";
+    document.documentElement.lang = locale;
+    if (locale !== "fr") return;
+    const dictionary = translations.fr;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach((node) => {
+      const key = node.nodeValue?.trim();
+      if (!key || !dictionary[key]) return;
+      node.nodeValue = node.nodeValue.replace(key, dictionary[key]);
+    });
+    document.title = dictionary[document.title] || document.title;
+    document.querySelectorAll("[aria-label], [placeholder]").forEach((element) => {
+      for (const attribute of ["aria-label", "placeholder"]) {
+        const value = element.getAttribute(attribute);
+        if (value && dictionary[value]) element.setAttribute(attribute, dictionary[value]);
+      }
+    });
+  };
+  window.applyLocale();
+})();
+</script>`;
 
 function page(content: string, title = SITE_NAME): Response {
   return new Response(
     `<!doctype html>
-<html lang="fr">
+<html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -133,7 +166,7 @@ function page(content: string, title = SITE_NAME): Response {
       @media (max-width: 430px) { .input-row { flex-direction: column; } button { width: 100%; } }
     </style>
   </head>
-  <body>${content}</body>
+  <body>${content}${LOCALE_SCRIPT}</body>
 </html>`,
     { headers: { "content-type": "text/html; charset=UTF-8" } },
   );
@@ -143,64 +176,64 @@ function homePage(): Response {
   return page(`<main>
   ${siteBrand()}
   <section class="card">
-    <h1>Importer une partie</h1>
-    <p>Entrez le numéro d’une partie Hanab Live pour générer un QR code BG Stats.</p>
+    <h1>Import a game</h1>
+    <p>Enter a Hanab Live game number to generate a BG Stats QR code.</p>
     <form action="/import" method="get">
-      <label for="game-id">Numéro de partie</label>
+      <label for="game-id">Game number</label>
       <div class="input-row">
         <input id="game-id" name="gameId" type="text" inputmode="numeric" pattern="[0-9]+" placeholder="ex. 123456" required autofocus>
-        <button type="submit">Afficher le QR</button>
+        <button type="submit">Show QR code</button>
       </div>
-      <p class="hint">Le QR code contiendra les données de la partie, prêtes à importer.</p>
+      <p class="hint">The QR code will contain the game data, ready to import.</p>
     </form>
     <form class="secondary-form" action="/history" method="get">
-      <label for="username">Importer plusieurs parties</label>
+      <label for="username">Import multiple games</label>
       <div class="input-row">
-        <input id="username" name="username" type="text" autocomplete="username" placeholder="Votre pseudo Hanab Live" required>
-        <button type="submit">Voir l’historique</button>
+        <input id="username" name="username" type="text" autocomplete="username" placeholder="Your Hanab Live username" required>
+        <button type="submit">View history</button>
       </div>
-      <p class="hint">Sélectionnez ensuite les parties à importer dans BG Stats.</p>
+      <p class="hint">Select the games to import into BG Stats.</p>
     </form>
     <form class="secondary-form" action="/export" method="get">
       <input type="hidden" name="all" value="1">
-      <p class="form-label">Tout télécharger</p>
+      <p class="form-label">Download everything</p>
       <div class="input-row">
-        <div class="field"><label for="username-all">Pseudo Hanab Live</label><input id="username-all" name="username" type="text" autocomplete="username" placeholder="Votre pseudo" required></div>
-        <div class="field"><label for="since-all">Depuis le</label><input id="since-all" name="since" type="date" aria-describedby="since-hint"></div>
-        <button type="submit">Télécharger toutes les parties</button>
+        <div class="field"><label for="username-all">Hanab Live username</label><input id="username-all" name="username" type="text" autocomplete="username" placeholder="Your username" required></div>
+        <div class="field"><label for="since-all">Since</label><input id="since-all" name="since" type="date" aria-describedby="since-hint"></div>
+        <button type="submit">Download all games</button>
       </div>
-      <p id="since-hint" class="hint">Laissez la date vide pour inclure tout l’historique.</p>
+      <p id="since-hint" class="hint">Leave the date empty to include your entire history.</p>
     </form>
-    <p class="hint service-hint">Pour importer les parties <a class="plain-link" href="https://hanab.live">hanab.live</a> dans l'application <a class="plain-link" href="https://www.bgstatsapp.com/">BG Stats</a></p>
+    <p class="hint service-hint">Import games from <a class="plain-link" href="https://hanab.live">hanab.live</a> into the <a class="plain-link" href="https://www.bgstatsapp.com/">BG Stats</a> app</p>
   </section>
 </main>`);
 }
 
 function formatDate(value: string): string {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }).format(date);
+  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("en-GB", { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }).format(date);
 }
 
 function historyPage(username: string, games: readonly HanabGameSummary[]): Response {
   const rows = games.map((game) => `<li>
     <label class="game-row">
-    <input id="game-${game.gameId}" name="gameId" value="${game.gameId}" type="checkbox" form="export-form" aria-label="Sélectionner la partie ${game.gameId}">
-    <span class="game-info"><span class="game-title">Partie #${game.gameId}</span><span class="game-meta">${escapeHtml(game.options.variantName ?? `Variante ${game.options.variantId}`)} · ${escapeHtml(game.playerNames?.join(" · ") ?? "Joueurs inconnus")}<br>${escapeHtml(formatDate(game.startedAt))} · ${escapeHtml(game.endCondition)}</span></span>
+    <input id="game-${game.gameId}" name="gameId" value="${game.gameId}" type="checkbox" form="export-form" aria-label="Select game ${game.gameId}">
+    <span class="game-info"><span class="game-title">Game #${game.gameId}</span><span class="game-meta">${escapeHtml(game.options.variantName ?? `Variant ${game.options.variantId}`)} · ${escapeHtml(game.playerNames?.join(" · ") ?? "Unknown players")}<br>${escapeHtml(formatDate(game.startedAt))} · ${escapeHtml(game.endCondition)}</span></span>
     <span class="game-score">${game.score} pts</span>
     </label>
   </li>`).join("");
   return page(`<main class="history-page">
   ${siteBrand()}
   <section class="card history-card">
-    <div class="history-header"><div><h1>Vos dernières parties</h1><p>${escapeHtml(username)} · ${games.length} partie${games.length > 1 ? "s" : ""} trouvée${games.length > 1 ? "s" : ""}</p></div></div>
-    ${games.length === 0 ? '<p>Aucune partie trouvée pour ce pseudo.</p>' : `<form id="export-form" action="/export" method="get"><input type="hidden" name="username" value="${escapeHtml(username)}"><div class="history-actions"><span id="selection-count" class="selection-count">0 partie sélectionnée.</span><div class="history-action-buttons"><button id="select-all" class="secondary-button" type="button">Tout sélectionner</button><button class="secondary-button" name="all" value="1" type="submit">Tout télécharger</button><button type="submit">Exporter la sélection</button></div></div><ul class="history-list">${rows}</ul></form><script>
+    <div class="history-header"><div><h1>Your latest games</h1><p>${escapeHtml(username)} · ${games.length} game${games.length > 1 ? "s" : ""} found</p></div></div>
+    ${games.length === 0 ? '<p>No games found for this username.</p>' : `<form id="export-form" action="/export" method="get"><input type="hidden" name="username" value="${escapeHtml(username)}"><div class="history-actions"><span id="selection-count" class="selection-count">0 games selected.</span><div class="history-action-buttons"><button id="select-all" class="secondary-button" type="button">Select all</button><button class="secondary-button" name="all" value="1" type="submit">Download all</button><button type="submit">Export selection</button></div></div><ul class="history-list">${rows}</ul></form><script>
       const checkboxes = [...document.querySelectorAll('#export-form input[type="checkbox"]')];
       const selectAllButton = document.getElementById('select-all');
       const selectionCount = document.getElementById('selection-count');
       const updateSelection = () => {
         const selected = checkboxes.filter((checkbox) => checkbox.checked).length;
-        selectionCount.textContent = selected + ' partie' + (selected > 1 ? 's' : '') + ' sélectionnée' + (selected > 1 ? 's' : '') + '.';
-        selectAllButton.textContent = selected === checkboxes.length ? 'Tout désélectionner' : 'Tout sélectionner';
+        selectionCount.textContent = selected + ' game' + (selected === 1 ? '' : 's') + ' selected.';
+        selectAllButton.textContent = selected === checkboxes.length ? 'Deselect all' : 'Select all';
       };
       selectAllButton.addEventListener('click', () => {
         const shouldSelect = checkboxes.some((checkbox) => !checkbox.checked);
@@ -210,7 +243,7 @@ function historyPage(username: string, games: readonly HanabGameSummary[]): Resp
       checkboxes.forEach((checkbox) => checkbox.addEventListener('change', updateSelection));
     </script>`}
   </section>
-</main>`, "Sélectionner des parties");
+</main>`, "Select games");
 }
 
 function importPage(gameId: number, bgStatsUrl: string): Response {
@@ -221,15 +254,15 @@ function importPage(gameId: number, bgStatsUrl: string): Response {
   return page(`<main>
   ${siteBrand()}
   <section class="card qr-card">
-    <h1>Scannez pour importer</h1>
-    <p>La partie <span class="game-id">#${gameId}</span> est prête dans BG Stats.</p>
+    <h1>Scan to import</h1>
+    <p>Game <span class="game-id">#${gameId}</span> is ready in BG Stats.</p>
     <div class="qr-frame">
-      <img class="qr" src="${escapeHtml(qrUrl.toString())}" alt="QR code pour importer la partie ${gameId} dans BG Stats" width="600" height="600">
+      <img class="qr" src="${escapeHtml(qrUrl.toString())}" alt="QR code to import game ${gameId} into BG Stats" width="600" height="600">
     </div>
-    <p>Ouvrez BG Stats sur votre téléphone puis scannez ce code.</p>
-    <div class="actions"><a href="${escapeHtml(bgStatsUrl)}">Ouvrir directement dans BG Stats</a></div>
+    <p>Open BG Stats on your phone, then scan this code.</p>
+    <div class="actions"><a href="${escapeHtml(bgStatsUrl)}">Open directly in BG Stats</a></div>
   </section>
-</main>`, "Importer dans BG Stats");
+</main>`, "Import into BG Stats");
 }
 
 function bulkExportPage(
@@ -241,8 +274,8 @@ function bulkExportPage(
   return page(`<main>
   ${siteBrand()}
   <section class="card">
-    <h1>Préparation de l’export</h1>
-    <p id="export-status">Préparation de ${gameIds.length} parties…</p>
+    <h1>Preparing export</h1>
+    <p id="export-status">Preparing ${gameIds.length} games…</p>
     <p id="export-error" class="error" hidden></p>
   </section>
 </main><script>
@@ -256,7 +289,7 @@ function bulkExportPage(
   async function getPlay(gameId) {
     const response = await fetch("/export/data/" + gameId);
     const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error || "Export impossible.");
+    if (!response.ok) throw new Error(payload.error || "Export unavailable.");
     return payload;
   }
 
@@ -266,7 +299,7 @@ function bulkExportPage(
     historyUrl.searchParams.set("offset", String(offset));
     const response = await fetch(historyUrl);
     const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error || "Historique indisponible.");
+    if (!response.ok) throw new Error(payload.error || "History unavailable.");
     return payload.games;
   }
 
@@ -278,7 +311,7 @@ function bulkExportPage(
     const allGameIds = [];
     let offset = 0;
     while (true) {
-      status.textContent = "Chargement de l’historique… " + allGameIds.length + " parties trouvées";
+      status.textContent = "Loading history… " + allGameIds.length + " games found";
       const games = await getHistoryPage(offset);
       allGameIds.push(...games.filter(isOnOrAfterSince).map((game) => game.gameId));
       if (games.length < ${HISTORY_PAGE_SIZE}) return [...new Set(allGameIds)];
@@ -291,32 +324,33 @@ function bulkExportPage(
     qrUrl.searchParams.set("size", "600x600");
     qrUrl.searchParams.set("margin", "12");
     qrUrl.searchParams.set("data", shareUrl);
-    document.body.innerHTML = \`<main>${siteBrand()}\n      <section class="card qr-card"><h1>Scannez pour importer</h1><p><span class="game-id">\${gameCount} parties</span> sont prêtes dans BG Stats.</p>
-      <div class="qr-frame"><img class="qr" src="\${qrUrl}" alt="QR code pour importer \${gameCount} parties dans BG Stats" width="600" height="600"></div>
-      <p>Scannez le code pour télécharger le fichier, puis ouvrez-le avec BG Stats.</p><div class="actions"><a href="\${downloadUrl}">Télécharger le fichier BG Stats</a></div></section></main>\`;
+    document.body.innerHTML = \`<main>${siteBrand()}\n      <section class="card qr-card"><h1>Scan to import</h1><p><span class="game-id">\${gameCount} games</span> are ready in BG Stats.</p>
+      <div class="qr-frame"><img class="qr" src="\${qrUrl}" alt="QR code to import \${gameCount} games into BG Stats" width="600" height="600"></div>
+      <p>Scan the code to download the file, then open it with BG Stats.</p><div class="actions"><a href="\${downloadUrl}">Download the BG Stats file</a></div></section></main>\`;
+    window.applyLocale?.();
   }
 
   (async () => {
     try {
       if (loadAll) gameIds = await loadAllGameIds();
-      if (gameIds.length === 0) throw new Error("Aucune partie trouvée dans cet historique.");
+      if (gameIds.length === 0) throw new Error("No games found in this history.");
       const plays = [];
       for (let index = 0; index < gameIds.length; index += 5) {
         const batch = gameIds.slice(index, index + 5);
         plays.push(...await Promise.all(batch.map(getPlay)));
-        status.textContent = (index + batch.length) + " / " + gameIds.length + " parties préparées…";
+        status.textContent = (index + batch.length) + " / " + gameIds.length + " games prepared…";
       }
       const shareResponse = await fetch("/share", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(plays) });
       const sharePayload = await shareResponse.json();
-      if (!shareResponse.ok) throw new Error(sharePayload.error || "Impossible de créer le lien de partage.");
+      if (!shareResponse.ok) throw new Error(sharePayload.error || "Unable to create the share link.");
       resultPage(plays.length, sharePayload.shareUrl, sharePayload.shareUrl);
     } catch (error) {
       errorBox.hidden = false;
-      errorBox.textContent = error instanceof Error ? error.message : "Export impossible.";
-      status.textContent = "L’export a échoué.";
+      errorBox.textContent = error instanceof Error ? error.message : "Export unavailable.";
+      status.textContent = "Export failed.";
     }
   })();
-</script>`, "Exporter les parties");
+</script>`, "Export games");
 }
 
 export default {
@@ -328,14 +362,14 @@ export default {
         try {
           plays = await request.json();
         } catch {
-          return jsonError("Fichier d’export invalide.", 400);
+          return jsonError("Invalid export file.", 400);
         }
         if (!Array.isArray(plays) || plays.length === 0) {
-          return jsonError("La sélection doit contenir au moins une partie.", 400);
+          return jsonError("The selection must contain at least one game.", 400);
         }
         const exportFile = createBgStatsExportFile(plays as readonly BgStatsPlay[]);
         if (new TextEncoder().encode(exportFile).byteLength > MAX_SHARE_BYTES) {
-          return jsonError("L’export est trop volumineux pour être partagé.", 413);
+          return jsonError("The export is too large to share.", 413);
         }
         const shareId = crypto.randomUUID();
         await env.SHARE_KV.put(`share/${shareId}`, exportFile, {
@@ -363,7 +397,7 @@ export default {
       if (gameId !== null && /^\d+$/u.test(gameId)) {
         return Response.redirect(new URL(`/import/${gameId}`, url).toString(), 303);
       }
-      return page(`<main>${siteBrand()}<section class="card"><h1>Numéro invalide</h1><p class="error">Saisissez un numéro de partie composé uniquement de chiffres.</p></section></main>`, "Numéro invalide");
+      return page(`<main>${siteBrand()}<section class="card"><h1>Invalid number</h1><p class="error">Enter a game number containing digits only.</p></section></main>`, "Invalid number");
     }
 
     if (url.pathname === HISTORY_DATA_PATH) {
@@ -371,12 +405,12 @@ export default {
       const offsetValue = url.searchParams.get("offset") ?? "0";
       const offset = Number(offsetValue);
       if (username.length === 0 || username.length > 100 || !Number.isSafeInteger(offset) || offset < 0) {
-        return jsonError("Paramètres d’historique invalides.", 400);
+        return jsonError("Invalid history parameters.", 400);
       }
       try {
         return Response.json({ games: await getHanabHistory(username, offset, HISTORY_PAGE_SIZE) });
       } catch (error) {
-        const message = error instanceof Error ? error.message : "Impossible de charger l’historique.";
+        const message = error instanceof Error ? error.message : "Unable to load history.";
         return jsonError(message, 502);
       }
     }
@@ -384,13 +418,13 @@ export default {
     if (url.pathname === "/history") {
       const username = url.searchParams.get("username")?.trim() ?? "";
       if (username.length === 0 || username.length > 100) {
-        return page(`<main>${siteBrand()}<section class="card"><h1>Pseudo invalide</h1><p class="error">Saisissez un pseudo Hanab Live valide.</p></section></main>`, "Pseudo invalide");
+        return page(`<main>${siteBrand()}<section class="card"><h1>Invalid username</h1><p class="error">Enter a valid Hanab Live username.</p></section></main>`, "Invalid username");
       }
       try {
         return historyPage(username, await getHanabHistory(username, 0, HISTORY_PAGE_SIZE));
       } catch (error) {
-        const message = error instanceof Error ? error.message : "Impossible de charger l’historique.";
-        return page(`<main>${siteBrand()}<section class="card"><h1>Historique indisponible</h1><p class="error">${escapeHtml(message)}</p></section></main>`, "Historique indisponible");
+        const message = error instanceof Error ? error.message : "Unable to load history.";
+        return page(`<main>${siteBrand()}<section class="card"><h1>History unavailable</h1><p class="error">${escapeHtml(message)}</p></section></main>`, "History unavailable");
       }
     }
 
@@ -400,16 +434,16 @@ export default {
         const sinceParam = url.searchParams.get("since");
         const since = normalizeSinceDate(sinceParam);
         if (username.length === 0 || username.length > 100) {
-          return jsonError("Pseudo invalide.", 400);
+          return jsonError("Invalid username.", 400);
         }
         if (sinceParam !== null && sinceParam.trim().length > 0 && since === undefined) {
-          return jsonError("Date de début invalide.", 400);
+          return jsonError("Invalid start date.", 400);
         }
         return bulkExportPage([], username, true, since);
       }
       const gameIds = [...new Set(url.searchParams.getAll("gameId"))].filter((id) => /^\d+$/u.test(id)).slice(0, 100).map(Number);
       if (gameIds.length === 0) {
-        return page(`<main>${siteBrand()}<section class="card"><h1>Aucune partie sélectionnée</h1><p class="error">Sélectionnez au moins une partie à importer.</p></section></main>`, "Aucune sélection");
+        return page(`<main>${siteBrand()}<section class="card"><h1>No game selected</h1><p class="error">Select at least one game to import.</p></section></main>`, "No selection");
       }
       return bulkExportPage(gameIds);
     }
@@ -423,7 +457,7 @@ export default {
           headers: { "cache-control": "private, max-age=300" },
         });
       } catch (error) {
-        const message = error instanceof Error ? error.message : "Export impossible.";
+        const message = error instanceof Error ? error.message : "Export unavailable.";
         return jsonError(message, 502);
       }
     }
@@ -435,7 +469,7 @@ export default {
         cacheTtl: 30,
       });
       if (shareFile === null) {
-        return page(`<main>${siteBrand()}<section class="card"><h1>Lien expiré</h1><p class="error">Ce lien de partage n’est plus disponible.</p></section></main>`, "Lien expiré");
+        return page(`<main>${siteBrand()}<section class="card"><h1>Expired link</h1><p class="error">This share link is no longer available.</p></section></main>`, "Expired link");
       }
       return new Response(shareFile, {
         headers: {
