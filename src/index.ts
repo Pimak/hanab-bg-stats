@@ -132,6 +132,15 @@ function homePage(): Response {
       </div>
       <p class="hint">Sélectionnez ensuite les parties à importer dans BG Stats.</p>
     </form>
+    <form class="secondary-form" action="/export" method="get">
+      <input type="hidden" name="all" value="1">
+      <label for="username-all">Tout télécharger</label>
+      <div class="input-row">
+        <input id="username-all" name="username" type="text" autocomplete="username" placeholder="Votre pseudo Hanab Live" required>
+        <button type="submit">Télécharger toutes les parties</button>
+      </div>
+      <p class="hint">Préparez un fichier BG Stats avec tout l’historique de ce pseudo.</p>
+    </form>
     <p class="hint service-hint">Pour importer les parties <a class="plain-link" href="https://hanab.live">hanab.live</a> dans l'application <a class="plain-link" href="https://www.bgstatsapp.com/">bg stats</a></p>
   </section>
 </main>`);
