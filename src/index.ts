@@ -20,7 +20,7 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#039;");
 }
 
-const SITE_NAME = "Hanab --> BG Stats";
+const SITE_NAME = "Hanab → BG Stats";
 
 function siteBrand(): string {
   return `<a class="brand" href="/" aria-label="${SITE_NAME} — accueil"><span class="brand-mark" aria-hidden="true">↗</span> ${SITE_NAME}</a>`;
@@ -66,6 +66,11 @@ function page(content: string, title = SITE_NAME): Response {
       a { color: #1e6b5a; font-weight: 750; }
       .error { margin-top: 24px; padding: 13px 15px; border-radius: 12px; background: #fff0eb; color: #a33d2e; font-size: .9rem; }
       .secondary-form { margin-top: 28px; padding-top: 24px; border-top: 1px solid #e4dbce; }
+      .link-section { margin-top: 28px; padding-top: 24px; border-top: 1px solid #e4dbce; }
+      .link-section h2 { margin: 0 0 12px; color: #34414b; font-size: .9rem; }
+      .quick-links { display: flex; flex-wrap: wrap; gap: 10px; }
+      .quick-link { display: inline-flex; align-items: center; padding: 12px 14px; border: 1px solid #cfc6b9; border-radius: 12px; background: transparent; color: #1e6b5a; font-weight: 750; text-decoration: none; }
+      .quick-link:hover { background: #edf4f0; }
       .history-page { width: 100%; }
       .history-card { width: 100%; }
       .history-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
@@ -118,6 +123,13 @@ function homePage(): Response {
       </div>
       <p class="hint">Sélectionnez ensuite les parties à importer dans BG Stats.</p>
     </form>
+    <section class="link-section" aria-labelledby="service-links-title">
+      <h2 id="service-links-title">Accéder aux services</h2>
+      <div class="quick-links">
+        <a class="quick-link" href="https://hanab.live">Hanab Live</a>
+        <a class="quick-link" href="https://app.bgstatsapp.com">BG Stats</a>
+      </div>
+    </section>
   </section>
 </main>`);
 }
@@ -266,26 +278,26 @@ export default {
       if (gameId !== null && /^\d+$/u.test(gameId)) {
         return Response.redirect(new URL(`/import/${gameId}`, url).toString(), 303);
       }
-      return page(`<main><section class="card"><h1>Numéro invalide</h1><p class="error">Saisissez un numéro de partie composé uniquement de chiffres.</p><div class="actions"><a href="/">Retour à l’accueil</a></div></section></main>`, "Numéro invalide");
+      return page(`<main>${siteBrand()}<section class="card"><h1>Numéro invalide</h1><p class="error">Saisissez un numéro de partie composé uniquement de chiffres.</p></section></main>`, "Numéro invalide");
     }
 
     if (url.pathname === "/history") {
       const username = url.searchParams.get("username")?.trim() ?? "";
       if (username.length === 0 || username.length > 100) {
-        return page(`<main><section class="card"><h1>Pseudo invalide</h1><p class="error">Saisissez un pseudo Hanab Live valide.</p><div class="actions"><a href="/">Retour à l’accueil</a></div></section></main>`, "Pseudo invalide");
+        return page(`<main>${siteBrand()}<section class="card"><h1>Pseudo invalide</h1><p class="error">Saisissez un pseudo Hanab Live valide.</p></section></main>`, "Pseudo invalide");
       }
       try {
         return historyPage(username, await getHanabHistory(username));
       } catch (error) {
         const message = error instanceof Error ? error.message : "Impossible de charger l’historique.";
-        return page(`<main><section class="card"><h1>Historique indisponible</h1><p class="error">${escapeHtml(message)}</p><div class="actions"><a href="/">Retour à l’accueil</a></div></section></main>`, "Historique indisponible");
+        return page(`<main>${siteBrand()}<section class="card"><h1>Historique indisponible</h1><p class="error">${escapeHtml(message)}</p></section></main>`, "Historique indisponible");
       }
     }
 
     if (url.pathname === "/export") {
       const gameIds = [...new Set(url.searchParams.getAll("gameId"))].filter((id) => /^\d+$/u.test(id)).slice(0, 100).map(Number);
       if (gameIds.length === 0) {
-        return page(`<main><section class="card"><h1>Aucune partie sélectionnée</h1><p class="error">Sélectionnez au moins une partie à importer.</p><div class="actions"><a href="/">Retour à l’accueil</a></div></section></main>`, "Aucune sélection");
+        return page(`<main>${siteBrand()}<section class="card"><h1>Aucune partie sélectionnée</h1><p class="error">Sélectionnez au moins une partie à importer.</p></section></main>`, "Aucune sélection");
       }
       return bulkExportPage(gameIds);
     }
@@ -311,7 +323,7 @@ export default {
         cacheTtl: 30,
       });
       if (shareFile === null) {
-        return page(`<main><section class="card"><h1>Lien expiré</h1><p class="error">Ce lien de partage n’est plus disponible.</p><div class="actions"><a href="/">Retour à l’accueil</a></div></section></main>`, "Lien expiré");
+        return page(`<main>${siteBrand()}<section class="card"><h1>Lien expiré</h1><p class="error">Ce lien de partage n’est plus disponible.</p></section></main>`, "Lien expiré");
       }
       return new Response(shareFile, {
         headers: {
