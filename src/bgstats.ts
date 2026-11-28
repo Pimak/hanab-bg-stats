@@ -158,6 +158,7 @@ export function createBgStatsExportFile(plays: readonly BgStatsPlay[]): string {
     modificationDate: play.playDate,
     playDate: play.playDate,
     entryDate: play.playDate,
+    board: play.board,
     manualWinner: false,
     locationRefId: BG_STATS_LOCATION_ID,
     rounds: 0,

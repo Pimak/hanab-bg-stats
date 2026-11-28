@@ -100,4 +100,21 @@ describe("BG Stats export", () => {
     );
     expect(second.plays[0].uuid).toBe(first.plays[0].uuid);
   });
+
+  test("keeps the variant on each play in a file export", () => {
+    const variantPlay = JSON.parse(
+      new URL(
+        createBgStatsUrl(43, replay, {
+          ...summary,
+          gameId: 43,
+          options: { variantId: 5 },
+        }),
+      ).searchParams.get("data")!,
+    );
+    const data = JSON.parse(createBgStatsExportFile([variantPlay]));
+
+    expect(data.games).toHaveLength(1);
+    expect(data.plays[0].gameRefId).toBe(data.games[0].id);
+    expect(data.plays[0].board).toBe("5");
+  });
 });
