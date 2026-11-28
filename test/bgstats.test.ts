@@ -24,10 +24,11 @@ describe("BG Stats export", () => {
       sourcePlayId: "42",
       playDate: "2026-11-27 12:00:00",
       durationMin: 42,
+      location: "hanab.live",
       board: "1",
       game: {
         name: "Hanabi",
-        sourceGameId: "hanab-live-variant-1",
+        sourceGameId: "hanab-live",
       },
     });
     expect(data.players.every((player: { winner: boolean }) => player.winner)).toBe(
@@ -55,5 +56,34 @@ describe("BG Stats export", () => {
     expect(data.games).toHaveLength(1);
     expect(data.plays).toHaveLength(2);
     expect(data.plays[0].gameRefId).toBe(data.plays[1].gameRefId);
+  });
+
+  test("uses hanab.live as the location for every exported play", () => {
+    const data = JSON.parse(createBgStatsExportFile([
+      JSON.parse(new URL(createBgStatsUrl(42, replay, summary)).searchParams.get("data")!),
+      JSON.parse(new URL(createBgStatsUrl(43, replay, { ...summary, gameId: 43 })).searchParams.get("data")!),
+    ]));
+
+    expect(data.locations).toHaveLength(1);
+    expect(data.locations[0].name).toBe("hanab.live");
+    expect(data.plays.every((play: { locationRefId: number }) => play.locationRefId === data.locations[0].id)).toBe(true);
+  });
+
+  test("uses the same game entry for every Hanabi variant", () => {
+    const standardPlay = JSON.parse(
+      new URL(createBgStatsUrl(42, replay, summary)).searchParams.get("data")!,
+    );
+    const rainbowPlay = JSON.parse(
+      new URL(
+        createBgStatsUrl(43, replay, {
+          ...summary,
+          gameId: 43,
+          options: { variantId: 5 },
+        }),
+      ).searchParams.get("data")!,
+    );
+
+    expect(standardPlay.game.sourceGameId).toBe(rainbowPlay.game.sourceGameId);
+    expect(standardPlay.board).not.toBe(rainbowPlay.board);
   });
 });

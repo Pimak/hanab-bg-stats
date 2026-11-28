@@ -2,6 +2,9 @@ import type { HanabExport, HanabGameSummary } from "./hanab.ts";
 
 export const BG_STATS_IMPORT_URL =
   "https://app.bgstatsapp.com/createPlay.html";
+const BG_STATS_GAME_ID = "hanab-live";
+const BG_STATS_LOCATION_ID = 1;
+const BG_STATS_LOCATION_NAME = "hanab.live";
 
 interface BgStatsPlayer {
   readonly name: string;
@@ -17,6 +20,7 @@ export interface BgStatsPlay {
   readonly sourcePlayId: string;
   readonly playDate: string;
   readonly durationMin?: number;
+  readonly location: string;
   /** BG Stats calls the board/variant field "board". */
   readonly board: string;
   readonly game: {
@@ -61,10 +65,11 @@ export function createBgStatsPlay(
     sourcePlayId: String(gameId),
     playDate: formatUtcDate(summary.startedAt),
     ...(durationMin === undefined ? {} : { durationMin }),
+    location: BG_STATS_LOCATION_NAME,
     board: String(variantId),
     game: {
       name: "Hanabi",
-      sourceGameId: `hanab-live-variant-${variantId}`,
+      sourceGameId: BG_STATS_GAME_ID,
       highestWins: true,
       noPoints: false,
     },
@@ -140,7 +145,7 @@ export function createBgStatsExportFile(plays: readonly BgStatsPlay[]): string {
     playDate: play.playDate,
     entryDate: play.playDate,
     manualWinner: false,
-    locationRefId: 0,
+    locationRefId: BG_STATS_LOCATION_ID,
     rounds: 0,
     usesTeams: false,
     bggId: 0,
@@ -155,7 +160,12 @@ export function createBgStatsExportFile(plays: readonly BgStatsPlay[]): string {
     userInfo: { meRefId: 0 },
     games,
     plays: exportedPlays,
-    locations: [],
+    locations: [{
+      id: BG_STATS_LOCATION_ID,
+      uuid: createUuid(),
+      modificationDate: plays[0]?.playDate ?? "",
+      name: BG_STATS_LOCATION_NAME,
+    }],
     players,
   });
 }
