@@ -2,13 +2,17 @@ const HANAB_BASE_URL = "https://hanab.live";
 
 export interface HanabExport {
   readonly playerNames: readonly string[];
-  readonly options: {
+  readonly options?: {
     readonly variantId: number;
   };
+  readonly seed?: string;
 }
 
 export interface HanabGameSummary {
   readonly gameId: number;
+  readonly options: {
+    readonly variantId: number;
+  };
   readonly score: number;
   readonly endCondition: string;
   readonly startedAt: string;

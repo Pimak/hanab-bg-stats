@@ -3,11 +3,11 @@ import { createBgStatsBulkUrl, createBgStatsUrl } from "../src/bgstats.ts";
 
 const replay = {
   playerNames: ["Alice", "Bob"],
-  options: { variantId: 1 },
 } as const;
 
 const summary = {
   gameId: 42,
+  options: { variantId: 1 },
   score: 25,
   endCondition: "normal",
   startedAt: "2026-11-27T12:00:00.000Z",
@@ -24,6 +24,7 @@ describe("BG Stats export", () => {
       sourcePlayId: "42",
       playDate: "2026-11-27 12:00:00",
       durationMin: 42,
+      board: "1",
       game: {
         name: "Hanabi",
         sourceGameId: "hanab-live-variant-1",

@@ -17,6 +17,8 @@ export interface BgStatsPlay {
   readonly sourcePlayId: string;
   readonly playDate: string;
   readonly durationMin?: number;
+  /** BG Stats calls the board/variant field "board". */
+  readonly board: string;
   readonly game: {
     readonly name: string;
     readonly sourceGameId: string;
@@ -53,14 +55,16 @@ export function createBgStatsPlay(
 ): BgStatsPlay {
   const winner = summary.endCondition === "normal";
   const durationMin = getDurationMin(summary);
+  const variantId = replay.options?.variantId ?? summary.options.variantId;
   const play: BgStatsPlay = {
     sourceName: "Hanab Live",
     sourcePlayId: String(gameId),
     playDate: formatUtcDate(summary.startedAt),
     ...(durationMin === undefined ? {} : { durationMin }),
+    board: String(variantId),
     game: {
       name: "Hanabi",
-      sourceGameId: `hanab-live-variant-${replay.options.variantId}`,
+      sourceGameId: `hanab-live-variant-${variantId}`,
       highestWins: true,
       noPoints: false,
     },
