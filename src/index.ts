@@ -63,17 +63,21 @@ function page(content: string, title = "Hanab Live → BG Stats"): Response {
       .history-header > div { min-width: 0; flex: 1; }
       .history-header h1 { max-width: none; margin-bottom: 0; font-size: clamp(2rem, 6vw, 3rem); }
       .history-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-      .game-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) 72px; align-items: center; gap: 14px; padding: 14px; border: 1px solid #e4dbce; border-radius: 14px; background: #fffdf9; }
-      .game-row input { flex: none; width: 20px; height: 20px; accent-color: #1e6b5a; }
+      .game-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 72px; align-items: center; gap: 14px; padding: 14px; border: 1px solid #e4dbce; border-radius: 14px; background: #fffdf9; color: #162c3d; cursor: pointer; transition: border-color .15s ease, background-color .15s ease, color .15s ease; }
+      .game-row:hover { border-color: #1e6b5a; }
+      .game-row:has(input:focus-visible) { outline: 3px solid #e1a44c; outline-offset: 3px; }
+      .game-row:has(input:checked) { border-color: #175747; background: #1e6b5a; color: #fff; }
+      .game-row input { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
       .game-info { display: block; min-width: 0; }
       .game-title { display: block; color: #162c3d; font-weight: 800; line-height: 1.35; }
       .game-meta { display: block; margin-top: 3px; color: #66717a; font-size: .83rem; line-height: 1.4; }
       .game-score { width: 72px; color: #1e6b5a; font-size: 1.15rem; font-weight: 800; text-align: right; white-space: nowrap; }
+      .game-row:has(input:checked) .game-title, .game-row:has(input:checked) .game-meta, .game-row:has(input:checked) .game-score { color: #fff; }
       .history-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
       .history-action-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
       .selection-count { color: #66717a; font-size: .85rem; }
       @media (min-width: 800px) { .history-list { gap: 12px; } }
-      @media (max-width: 540px) { .history-header { align-items: start; flex-direction: column; } .game-row { grid-template-columns: auto 1fr; } .game-score { grid-column: 2; } .history-actions { align-items: stretch; flex-direction: column; } }
+      @media (max-width: 540px) { .history-header { align-items: start; flex-direction: column; } .game-row { grid-template-columns: minmax(0, 1fr) auto; } .game-score { grid-column: auto; } .history-actions { align-items: stretch; flex-direction: column; } }
       @media (max-width: 430px) { .input-row { flex-direction: column; } button { width: 100%; } }
     </style>
   </head>
@@ -115,10 +119,12 @@ function formatDate(value: string): string {
 }
 
 function historyPage(username: string, games: readonly HanabGameSummary[]): Response {
-  const rows = games.map((game) => `<li class="game-row">
+  const rows = games.map((game) => `<li>
+    <label class="game-row">
     <input id="game-${game.gameId}" name="gameId" value="${game.gameId}" type="checkbox" form="export-form" aria-label="Sélectionner la partie ${game.gameId}">
-    <label class="game-info" for="game-${game.gameId}"><span class="game-title">Partie #${game.gameId}</span><span class="game-meta">${escapeHtml(game.playerNames?.join(" · ") ?? "Joueurs inconnus")}<br>${escapeHtml(formatDate(game.startedAt))} · ${escapeHtml(game.endCondition)}</span></label>
+    <span class="game-info"><span class="game-title">Partie #${game.gameId}</span><span class="game-meta">${escapeHtml(game.playerNames?.join(" · ") ?? "Joueurs inconnus")}<br>${escapeHtml(formatDate(game.startedAt))} · ${escapeHtml(game.endCondition)}</span></span>
     <span class="game-score">${game.score} pts</span>
+    </label>
   </li>`).join("");
   return page(`<main class="history-page">
   <div class="brand"><span class="brand-mark" aria-hidden="true">↗</span> Hanab Live bridge</div>
