@@ -9,6 +9,18 @@ const QR_CODE_BASE_URL = "https://api.qrserver.com/v1/create-qr-code/";
 type WorkerEnv = { readonly SHARE_KV: KVNamespace };
 const HISTORY_PAGE_SIZE = 100;
 const MAX_SHARE_BYTES = 20 * 1024 * 1024;
+const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
+
+function normalizeSinceDate(value: string | null): string | undefined {
+  const since = value?.trim() ?? "";
+  if (since.length === 0) return undefined;
+  if (!DATE_ONLY_PATTERN.test(since)) return undefined;
+
+  const date = new Date(`${since}T00:00:00.000Z`);
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== since
+    ? undefined
+    : since;
+}
 
 function jsonError(message: string, status: number): Response {
   return Response.json({ error: message }, { status });
@@ -64,7 +76,8 @@ function page(content: string, title = SITE_NAME): Response {
       :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f5f0e8; color: #18212b; }
       * { box-sizing: border-box; }
       body { min-height: 100svh; margin: 0; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 15% 10%, #fffaf0 0, transparent 32rem), #f5f0e8; }
-      main { width: min(100%, 480px); }
+      main { width: min(100%, 1080px); }
+      main:not(.history-page) { width: min(100%, 680px); }
       .brand { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 28px; color: #526170; font-size: .8rem; font-weight: 750; letter-spacing: .12em; text-decoration: none; text-transform: uppercase; }
       .brand:hover { color: #1e6b5a; }
       .brand-mark { display: block; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 9px; }
@@ -72,8 +85,11 @@ function page(content: string, title = SITE_NAME): Response {
       h1 { max-width: 10ch; margin: 0 0 14px; color: #162c3d; font-size: clamp(2.2rem, 8vw, 3.5rem); line-height: .98; letter-spacing: -.055em; }
       p { margin: 0; color: #66717a; line-height: 1.55; }
       form { margin-top: 30px; }
-      label { display: block; margin-bottom: 9px; color: #34414b; font-size: .9rem; font-weight: 700; }
+      label, .form-label { display: block; margin-bottom: 9px; color: #34414b; font-size: .9rem; font-weight: 700; }
       .input-row { display: flex; gap: 10px; }
+      .field { min-width: 0; flex: 1; }
+      .field input { width: 100%; }
+      .field label { margin-bottom: 7px; font-size: .78rem; }
       input { min-width: 0; flex: 1; padding: 14px 16px; border: 1px solid #cfc6b9; border-radius: 12px; background: #fffdf9; color: #18212b; font: inherit; font-size: 1.05rem; outline: none; }
       input:focus-visible { border-color: #1e6b5a; box-shadow: 0 0 0 4px rgba(30, 107, 90, .15); }
       button { padding: 14px 18px; border: 0; border-radius: 12px; background: #1e6b5a; color: white; font: inherit; font-weight: 750; cursor: pointer; }
@@ -93,7 +109,7 @@ function page(content: string, title = SITE_NAME): Response {
       .error { margin-top: 24px; padding: 13px 15px; border-radius: 12px; background: #fff0eb; color: #a33d2e; font-size: .9rem; }
       .secondary-form { margin-top: 28px; padding-top: 24px; border-top: 1px solid #e4dbce; }
       .plain-link { color: #0000ee; font-weight: 400; text-decoration: underline; }
-      .history-page { width: 100%; }
+      .history-page { width: min(100%, 1080px); }
       .history-card { width: 100%; }
       .history-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
       .history-header > div { min-width: 0; flex: 1; }
@@ -147,12 +163,13 @@ function homePage(): Response {
     </form>
     <form class="secondary-form" action="/export" method="get">
       <input type="hidden" name="all" value="1">
-      <label for="username-all">Tout télécharger</label>
+      <p class="form-label">Tout télécharger</p>
       <div class="input-row">
-        <input id="username-all" name="username" type="text" autocomplete="username" placeholder="Votre pseudo Hanab Live" required>
+        <div class="field"><label for="username-all">Pseudo Hanab Live</label><input id="username-all" name="username" type="text" autocomplete="username" placeholder="Votre pseudo" required></div>
+        <div class="field"><label for="since-all">Depuis le</label><input id="since-all" name="since" type="date" aria-describedby="since-hint"></div>
         <button type="submit">Télécharger toutes les parties</button>
       </div>
-      <p class="hint">Préparez un fichier BG Stats avec tout l’historique de ce pseudo.</p>
+      <p id="since-hint" class="hint">Laissez la date vide pour inclure tout l’historique.</p>
     </form>
     <p class="hint service-hint">Pour importer les parties <a class="plain-link" href="https://hanab.live">hanab.live</a> dans l'application <a class="plain-link" href="https://www.bgstatsapp.com/">BG Stats</a></p>
   </section>
@@ -219,6 +236,7 @@ function bulkExportPage(
   gameIds: readonly number[],
   username?: string,
   loadAll = false,
+  since?: string,
 ): Response {
   return page(`<main>
   ${siteBrand()}
@@ -230,6 +248,7 @@ function bulkExportPage(
 </main><script>
   let gameIds = ${safeJson(gameIds)};
   const username = ${safeJson(username ?? "")};
+  const since = ${safeJson(since ?? "")};
   const loadAll = ${String(loadAll)};
   const status = document.getElementById("export-status");
   const errorBox = document.getElementById("export-error");
@@ -251,13 +270,17 @@ function bulkExportPage(
     return payload.games;
   }
 
+  function isOnOrAfterSince(game) {
+    return since.length === 0 || game.startedAt >= since + "T00:00:00.000Z";
+  }
+
   async function loadAllGameIds() {
     const allGameIds = [];
     let offset = 0;
     while (true) {
       status.textContent = "Chargement de l’historique… " + allGameIds.length + " parties trouvées";
       const games = await getHistoryPage(offset);
-      allGameIds.push(...games.map((game) => game.gameId));
+      allGameIds.push(...games.filter(isOnOrAfterSince).map((game) => game.gameId));
       if (games.length < ${HISTORY_PAGE_SIZE}) return [...new Set(allGameIds)];
       offset += games.length;
     }
@@ -374,10 +397,15 @@ export default {
     if (url.pathname === "/export") {
       if (url.searchParams.get("all") === "1") {
         const username = url.searchParams.get("username")?.trim() ?? "";
+        const sinceParam = url.searchParams.get("since");
+        const since = normalizeSinceDate(sinceParam);
         if (username.length === 0 || username.length > 100) {
           return jsonError("Pseudo invalide.", 400);
         }
-        return bulkExportPage([], username, true);
+        if (sinceParam !== null && sinceParam.trim().length > 0 && since === undefined) {
+          return jsonError("Date de début invalide.", 400);
+        }
+        return bulkExportPage([], username, true, since);
       }
       const gameIds = [...new Set(url.searchParams.getAll("gameId"))].filter((id) => /^\d+$/u.test(id)).slice(0, 100).map(Number);
       if (gameIds.length === 0) {
