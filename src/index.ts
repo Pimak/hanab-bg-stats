@@ -32,7 +32,19 @@ function safeJson(value: unknown): string {
     .replaceAll("&", "\\u0026");
 }
 
+export function createExportFilename(date = new Date()): string {
+  const timestamp = date.toISOString().slice(0, 19).replaceAll(/[-:]/gu, "").replace("T", "-");
+  return `hanab-live-plays-${timestamp}.bgsplay`;
+}
+
 const SITE_NAME = "Hanab → BG Stats";
+const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#1e6b5a"/><path d="M18 43 39 22M27 21h12v12" fill="none" stroke="#fffaf0" stroke-linecap="round" stroke-linejoin="round" stroke-width="7"/><circle cx="18" cy="43" r="4" fill="#e1a44c"/></svg>`;
+
+function favicon(): Response {
+  return new Response(FAVICON_SVG, {
+    headers: { "content-type": "image/svg+xml; charset=UTF-8", "cache-control": "public, max-age=86400" },
+  });
+}
 
 function siteBrand(): string {
   return `<a class="brand" href="/" aria-label="${SITE_NAME} — accueil"><span class="brand-mark" aria-hidden="true">↗</span> ${SITE_NAME}</a>`;
@@ -46,6 +58,7 @@ function page(content: string, title = SITE_NAME): Response {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f5f0e8">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <title>${escapeHtml(title)}</title>
     <style>
       :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f5f0e8; color: #18212b; }
@@ -141,7 +154,7 @@ function homePage(): Response {
       </div>
       <p class="hint">Préparez un fichier BG Stats avec tout l’historique de ce pseudo.</p>
     </form>
-    <p class="hint service-hint">Pour importer les parties <a class="plain-link" href="https://hanab.live">hanab.live</a> dans l'application <a class="plain-link" href="https://www.bgstatsapp.com/">bg stats</a></p>
+    <p class="hint service-hint">Pour importer les parties <a class="plain-link" href="https://hanab.live">hanab.live</a> dans l'application <a class="plain-link" href="https://www.bgstatsapp.com/">BG Stats</a></p>
   </section>
 </main>`);
 }
@@ -314,6 +327,10 @@ export default {
       return Response.json({ ok: true });
     }
 
+    if (url.pathname === "/favicon.svg") {
+      return favicon();
+    }
+
     if (url.pathname === "/") {
       return homePage();
     }
@@ -395,7 +412,7 @@ export default {
       return new Response(shareFile, {
         headers: {
           "cache-control": "private, max-age=3600",
-          "content-disposition": 'attachment; filename="hanab-live-plays.bgsplay"',
+          "content-disposition": `attachment; filename="${createExportFilename()}"`,
           "content-type": "application/octet-stream",
         },
       });
