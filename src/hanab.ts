@@ -86,12 +86,15 @@ export async function getHanabGame(gameId: number): Promise<{
 
 export async function getHanabHistory(
   username: string,
+  offset = 0,
+  limit = 100,
 ): Promise<readonly HanabGameSummary[]> {
   const historyUrl = new URL(
     `/api/v1/history/${encodeURIComponent(username)}`,
     HANAB_BASE_URL,
   );
-  historyUrl.searchParams.set("limit", "100");
+  historyUrl.searchParams.set("limit", String(limit));
+  historyUrl.searchParams.set("offset", String(offset));
   const page = await getJson<GamePage>(historyUrl);
-  return Promise.all(page.games.slice(0, 100).map(addVariantName));
+  return Promise.all(page.games.map(addVariantName));
 }
