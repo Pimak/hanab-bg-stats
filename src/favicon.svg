@@ -1,6 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
   <title>Hanab vers BG Stats</title>
   <rect width="64" height="64" rx="16" fill="#1e6b5a"/>
-  <path d="M18 43 39 22M27 21h12v12" fill="none" stroke="#fffaf0" stroke-linecap="round" stroke-linejoin="round" stroke-width="7"/>
-  <circle cx="18" cy="43" r="4" fill="#e1a44c"/>
+  <path d="M26 35 42 19M30 18h12v12" fill="none" stroke="#fffaf0" stroke-linecap="round" stroke-linejoin="round" stroke-width="7"/>
+  <g fill="none" stroke="#c62828" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="18" cy="43" r="5.5" opacity=".55" stroke-width="2"/>
+    <path d="M18 43 14 34M18 43 20 31M18 43 25 34M18 43 30 37M18 43 29 44M18 43 26 49M18 43 23 54M18 43 17 52M18 43 12 51M18 43 8 47M18 43 7 42M18 43 10 37" stroke-width="3"/>
+    <path d="M10 34 8 30M26 30 25 26M31 35 34 32M32 47 36 49M28 54 30 57M10 53 8 57" stroke-width="2"/>
+  </g>
+  <circle cx="18" cy="43" r="2.5" fill="#fffaf0"/>
 </svg>

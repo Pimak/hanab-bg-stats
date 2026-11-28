@@ -38,7 +38,7 @@ export function createExportFilename(date = new Date()): string {
 }
 
 const SITE_NAME = "Hanab → BG Stats";
-const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#1e6b5a"/><path d="M18 43 39 22M27 21h12v12" fill="none" stroke="#fffaf0" stroke-linecap="round" stroke-linejoin="round" stroke-width="7"/><circle cx="18" cy="43" r="4" fill="#e1a44c"/></svg>`;
+const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#1e6b5a"/><path d="M26 35 42 19M30 18h12v12" fill="none" stroke="#fffaf0" stroke-linecap="round" stroke-linejoin="round" stroke-width="7"/><g fill="none" stroke="#c62828" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="43" r="5.5" opacity=".55" stroke-width="2"/><path d="M18 43 14 34M18 43 20 31M18 43 25 34M18 43 30 37M18 43 29 44M18 43 26 49M18 43 23 54M18 43 17 52M18 43 12 51M18 43 8 47M18 43 7 42M18 43 10 37" stroke-width="3"/><path d="M10 34 8 30M26 30 25 26M31 35 34 32M32 47 36 49M28 54 30 57M10 53 8 57" stroke-width="2"/></g><circle cx="18" cy="43" r="2.5" fill="#fffaf0"/></svg>`;
 
 function favicon(): Response {
   return new Response(FAVICON_SVG, {
@@ -47,7 +47,7 @@ function favicon(): Response {
 }
 
 function siteBrand(): string {
-  return `<a class="brand" href="/" aria-label="${SITE_NAME} — accueil"><span class="brand-mark" aria-hidden="true">↗</span> ${SITE_NAME}</a>`;
+  return `<a class="brand" href="/" aria-label="${SITE_NAME} — accueil"><img class="brand-mark" src="/favicon.svg" alt="" aria-hidden="true" width="30" height="30"> ${SITE_NAME}</a>`;
 }
 
 function page(content: string, title = SITE_NAME): Response {
@@ -67,7 +67,7 @@ function page(content: string, title = SITE_NAME): Response {
       main { width: min(100%, 480px); }
       .brand { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 28px; color: #526170; font-size: .8rem; font-weight: 750; letter-spacing: .12em; text-decoration: none; text-transform: uppercase; }
       .brand:hover { color: #1e6b5a; }
-      .brand-mark { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 9px; background: #1e6b5a; color: #fffaf0; font-size: 1rem; letter-spacing: 0; }
+      .brand-mark { display: block; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 9px; }
       .card { padding: clamp(28px, 7vw, 48px); border: 1px solid #e4dbce; border-radius: 24px; background: rgba(255, 252, 246, .86); box-shadow: 0 18px 60px rgba(63, 48, 28, .1); }
       h1 { max-width: 10ch; margin: 0 0 14px; color: #162c3d; font-size: clamp(2.2rem, 8vw, 3.5rem); line-height: .98; letter-spacing: -.055em; }
       p { margin: 0; color: #66717a; line-height: 1.55; }
