@@ -4,6 +4,12 @@
 
 This Cloudflare Worker turns a public Hanab Live game ID into a BG Stats import
 URL. It does not store games, require authentication, or use a database.
+Individual game data is not retained; temporary bulk export files are stored in
+Workers KV for the lifetime of their share link.
+
+Bulk export files are stored temporarily in the `hanab-bgstats-shares` Workers KV namespace
+so that the QR code can be scanned from another device without fetching the
+Hanab Live games again.
 
 ## Development
 
@@ -27,6 +33,13 @@ with a direct link in case the page is already open on the importing device.
 
 ```sh
 bun run deploy
+```
+
+The production KV namespace is already configured in `wrangler.toml`. To create
+an equivalent local/alternate namespace, use:
+
+```sh
+bunx wrangler kv namespace create hanab-bgstats-shares
 ```
 
 ## GitHub deployment

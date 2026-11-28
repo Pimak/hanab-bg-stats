@@ -4,3 +4,7 @@ compatibility_date = "2026-11-27"
 
 [observability]
 enabled = true
+
+[[kv_namespaces]]
+binding = "SHARE_KV"
+id = "a22842b0f0dc4ba48f06cdc0ef488c8e"

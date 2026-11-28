@@ -5,6 +5,7 @@ const GAME_PATH = /^\/import\/(\d+)$/u;
 const EXPORT_DATA_PATH = /^\/export\/data\/(\d+)$/u;
 const SHARE_PATH = /^\/share\/([a-f0-9-]+)$/u;
 const QR_CODE_BASE_URL = "https://api.qrserver.com/v1/create-qr-code/";
+type WorkerEnv = { readonly SHARE_KV: KVNamespace };
 
 function jsonError(message: string, status: number): Response {
   return Response.json({ error: message }, { status });
@@ -19,7 +20,13 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#039;");
 }
 
-function page(content: string, title = "Hanab Live → BG Stats"): Response {
+const SITE_NAME = "Hanab --> BG Stats";
+
+function siteBrand(): string {
+  return `<a class="brand" href="/" aria-label="${SITE_NAME} — accueil"><span class="brand-mark" aria-hidden="true">↗</span> ${SITE_NAME}</a>`;
+}
+
+function page(content: string, title = SITE_NAME): Response {
   return new Response(
     `<!doctype html>
 <html lang="fr">
@@ -33,7 +40,8 @@ function page(content: string, title = "Hanab Live → BG Stats"): Response {
       * { box-sizing: border-box; }
       body { min-height: 100svh; margin: 0; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 15% 10%, #fffaf0 0, transparent 32rem), #f5f0e8; }
       main { width: min(100%, 480px); }
-      .brand { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 28px; color: #526170; font-size: .8rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+      .brand { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 28px; color: #526170; font-size: .8rem; font-weight: 750; letter-spacing: .12em; text-decoration: none; text-transform: uppercase; }
+      .brand:hover { color: #1e6b5a; }
       .brand-mark { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 9px; background: #1e6b5a; color: #fffaf0; font-size: 1rem; letter-spacing: 0; }
       .card { padding: clamp(28px, 7vw, 48px); border: 1px solid #e4dbce; border-radius: 24px; background: rgba(255, 252, 246, .86); box-shadow: 0 18px 60px rgba(63, 48, 28, .1); }
       h1 { max-width: 10ch; margin: 0 0 14px; color: #162c3d; font-size: clamp(2.2rem, 8vw, 3.5rem); line-height: .98; letter-spacing: -.055em; }
@@ -90,7 +98,7 @@ function page(content: string, title = "Hanab Live → BG Stats"): Response {
 
 function homePage(): Response {
   return page(`<main>
-  <div class="brand"><span class="brand-mark" aria-hidden="true">↗</span> Hanab Live bridge</div>
+  ${siteBrand()}
   <section class="card">
     <h1>Importer une partie</h1>
     <p>Entrez le numéro d’une partie Hanab Live pour générer un QR code BG Stats.</p>
@@ -128,9 +136,9 @@ function historyPage(username: string, games: readonly HanabGameSummary[]): Resp
     </label>
   </li>`).join("");
   return page(`<main class="history-page">
-  <div class="brand"><span class="brand-mark" aria-hidden="true">↗</span> Hanab Live bridge</div>
+  ${siteBrand()}
   <section class="card history-card">
-    <div class="history-header"><div><h1>Vos dernières parties</h1><p>${escapeHtml(username)} · ${games.length} partie${games.length > 1 ? "s" : ""} trouvée${games.length > 1 ? "s" : ""}</p></div><a href="/">Changer de pseudo</a></div>
+    <div class="history-header"><div><h1>Vos dernières parties</h1><p>${escapeHtml(username)} · ${games.length} partie${games.length > 1 ? "s" : ""} trouvée${games.length > 1 ? "s" : ""}</p></div></div>
     ${games.length === 0 ? '<p>Aucune partie trouvée pour ce pseudo.</p>' : `<form id="export-form" action="/export" method="get"><div class="history-actions"><span id="selection-count" class="selection-count">0 partie sélectionnée.</span><div class="history-action-buttons"><button id="select-all" class="secondary-button" type="button">Tout sélectionner</button><button type="submit">Exporter la sélection</button></div></div><ul class="history-list">${rows}</ul></form><script>
       const checkboxes = [...document.querySelectorAll('#export-form input[type="checkbox"]')];
       const selectAllButton = document.getElementById('select-all');
@@ -157,7 +165,7 @@ function importPage(gameId: number, bgStatsUrl: string): Response {
   qrUrl.searchParams.set("margin", "12");
   qrUrl.searchParams.set("data", bgStatsUrl);
   return page(`<main>
-  <div class="brand"><span class="brand-mark" aria-hidden="true">↗</span> Hanab Live bridge</div>
+  ${siteBrand()}
   <section class="card qr-card">
     <h1>Scannez pour importer</h1>
     <p>La partie <span class="game-id">#${gameId}</span> est prête dans BG Stats.</p>
@@ -165,14 +173,14 @@ function importPage(gameId: number, bgStatsUrl: string): Response {
       <img class="qr" src="${escapeHtml(qrUrl.toString())}" alt="QR code pour importer la partie ${gameId} dans BG Stats" width="600" height="600">
     </div>
     <p>Ouvrez BG Stats sur votre téléphone puis scannez ce code.</p>
-    <div class="actions"><a href="${escapeHtml(bgStatsUrl)}">Ouvrir directement dans BG Stats</a><a href="/">Nouvelle partie</a></div>
+    <div class="actions"><a href="${escapeHtml(bgStatsUrl)}">Ouvrir directement dans BG Stats</a></div>
   </section>
 </main>`, "Importer dans BG Stats");
 }
 
 function bulkExportPage(gameIds: readonly number[]): Response {
   return page(`<main>
-  <div class="brand"><span class="brand-mark" aria-hidden="true">↗</span> Hanab Live bridge</div>
+  ${siteBrand()}
   <section class="card">
     <h1>Préparation de l’export</h1>
     <p id="export-status">Préparation de ${gameIds.length} parties…</p>
@@ -195,10 +203,9 @@ function bulkExportPage(gameIds: readonly number[]): Response {
     qrUrl.searchParams.set("size", "600x600");
     qrUrl.searchParams.set("margin", "12");
     qrUrl.searchParams.set("data", shareUrl);
-    document.body.innerHTML = \`<main><div class="brand"><span class="brand-mark" aria-hidden="true">↗</span> Hanab Live bridge</div>
-      <section class="card qr-card"><h1>Scannez pour importer</h1><p><span class="game-id">\${gameCount} parties</span> sont prêtes dans BG Stats.</p>
+    document.body.innerHTML = \`<main>${siteBrand()}\n      <section class="card qr-card"><h1>Scannez pour importer</h1><p><span class="game-id">\${gameCount} parties</span> sont prêtes dans BG Stats.</p>
       <div class="qr-frame"><img class="qr" src="\${qrUrl}" alt="QR code pour importer \${gameCount} parties dans BG Stats" width="600" height="600"></div>
-      <p>Scannez le code pour télécharger le fichier, puis ouvrez-le avec BG Stats.</p><div class="actions"><a href="\${downloadUrl}">Télécharger le fichier BG Stats</a><a href="/">Nouvelle sélection</a></div></section></main>\`;
+      <p>Scannez le code pour télécharger le fichier, puis ouvrez-le avec BG Stats.</p><div class="actions"><a href="\${downloadUrl}">Télécharger le fichier BG Stats</a></div></section></main>\`;
   }
 
   (async () => {
@@ -223,7 +230,7 @@ function bulkExportPage(gameIds: readonly number[]): Response {
 }
 
 export default {
-  async fetch(request: Request): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     const url = new URL(request.url);
     if (request.method !== "GET") {
       if (request.method === "POST" && url.pathname === "/share") {
@@ -237,17 +244,11 @@ export default {
           return jsonError("La sélection doit contenir entre 1 et 100 parties.", 400);
         }
         const exportFile = createBgStatsExportFile(plays as readonly BgStatsPlay[]);
-        const shareUrl = new URL(`/share/${crypto.randomUUID()}`, url);
-        await caches.default.put(
-          shareUrl,
-          new Response(exportFile, {
-            headers: {
-              "cache-control": "public, max-age=604800",
-              "content-disposition": 'attachment; filename="hanab-live-plays.bgsplay"',
-              "content-type": "application/octet-stream",
-            },
-          }),
-        );
+        const shareId = crypto.randomUUID();
+        await env.SHARE_KV.put(`share/${shareId}`, exportFile, {
+          expirationTtl: 86_400,
+        });
+        const shareUrl = new URL(`/share/${shareId}`, url);
         return Response.json({ shareUrl: shareUrl.toString() });
       }
       return jsonError("Only GET is supported.", 405);
@@ -305,11 +306,20 @@ export default {
 
     const shareMatch = SHARE_PATH.exec(url.pathname);
     if (shareMatch !== null) {
-      const shareResponse = await caches.default.match(new URL(`/share/${shareMatch[1]}`, url));
-      if (shareResponse === undefined) {
+      const shareFile = await env.SHARE_KV.get(`share/${shareMatch[1]}`, {
+        type: "arrayBuffer",
+        cacheTtl: 30,
+      });
+      if (shareFile === null) {
         return page(`<main><section class="card"><h1>Lien expiré</h1><p class="error">Ce lien de partage n’est plus disponible.</p><div class="actions"><a href="/">Retour à l’accueil</a></div></section></main>`, "Lien expiré");
       }
-      return shareResponse;
+      return new Response(shareFile, {
+        headers: {
+          "cache-control": "private, max-age=3600",
+          "content-disposition": 'attachment; filename="hanab-live-plays.bgsplay"',
+          "content-type": "application/octet-stream",
+        },
+      });
     }
 
     const match = GAME_PATH.exec(url.pathname);
@@ -326,4 +336,4 @@ export default {
       return jsonError(message, 502);
     }
   },
-} satisfies ExportedHandler;
+} satisfies ExportedHandler<WorkerEnv>;
