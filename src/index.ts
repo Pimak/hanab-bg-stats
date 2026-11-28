@@ -4,8 +4,11 @@ import { getHanabGame, getHanabHistory, type HanabGameSummary } from "./hanab.ts
 const GAME_PATH = /^\/import\/(\d+)$/u;
 const EXPORT_DATA_PATH = /^\/export\/data\/(\d+)$/u;
 const SHARE_PATH = /^\/share\/([a-f0-9-]+)$/u;
+const HISTORY_DATA_PATH = "/history/data";
 const QR_CODE_BASE_URL = "https://api.qrserver.com/v1/create-qr-code/";
 type WorkerEnv = { readonly SHARE_KV: KVNamespace };
+const HISTORY_PAGE_SIZE = 100;
+const MAX_SHARE_BYTES = 20 * 1024 * 1024;
 
 function jsonError(message: string, status: number): Response {
   return Response.json({ error: message }, { status });
@@ -18,6 +21,15 @@ function escapeHtml(value: string): string {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
+}
+
+function safeJson(value: unknown): string {
+  const json = JSON.stringify(value);
+  if (json === undefined) throw new Error("Unable to serialize page data.");
+  return json
+    .replaceAll("<", "\\u003c")
+    .replaceAll(">", "\\u003e")
+    .replaceAll("&", "\\u0026");
 }
 
 const SITE_NAME = "Hanab → BG Stats";
@@ -57,6 +69,7 @@ function page(content: string, title = SITE_NAME): Response {
       button.secondary-button:hover { background: #edf4f0; }
       button:focus-visible, a:focus-visible { outline: 3px solid #e1a44c; outline-offset: 3px; }
       .hint { margin-top: 12px; font-size: .8rem; }
+      .service-hint { margin-top: 28px; padding-top: 24px; border-top: 1px solid #e4dbce; }
       .qr-card { text-align: center; }
       .qr-card h1 { max-width: none; font-size: clamp(2rem, 7vw, 3rem); }
       .qr-frame { display: inline-block; margin: 28px 0 18px; padding: 16px; border: 1px solid #e4dbce; border-radius: 18px; background: white; }
@@ -119,7 +132,7 @@ function homePage(): Response {
       </div>
       <p class="hint">Sélectionnez ensuite les parties à importer dans BG Stats.</p>
     </form>
-    <p class="hint">Pour jouer sur <a class="plain-link" href="https://hanab.live">Hanab Live</a> ou consulter <a class="plain-link" href="https://www.bgstatsapp.com/">BG Stats</a>.</p>
+    <p class="hint service-hint">Pour importer les parties <a class="plain-link" href="https://hanab.live">hanab.live</a> dans l'application <a class="plain-link" href="https://www.bgstatsapp.com/">bg stats</a></p>
   </section>
 </main>`);
 }
@@ -141,7 +154,7 @@ function historyPage(username: string, games: readonly HanabGameSummary[]): Resp
   ${siteBrand()}
   <section class="card history-card">
     <div class="history-header"><div><h1>Vos dernières parties</h1><p>${escapeHtml(username)} · ${games.length} partie${games.length > 1 ? "s" : ""} trouvée${games.length > 1 ? "s" : ""}</p></div></div>
-    ${games.length === 0 ? '<p>Aucune partie trouvée pour ce pseudo.</p>' : `<form id="export-form" action="/export" method="get"><div class="history-actions"><span id="selection-count" class="selection-count">0 partie sélectionnée.</span><div class="history-action-buttons"><button id="select-all" class="secondary-button" type="button">Tout sélectionner</button><button type="submit">Exporter la sélection</button></div></div><ul class="history-list">${rows}</ul></form><script>
+    ${games.length === 0 ? '<p>Aucune partie trouvée pour ce pseudo.</p>' : `<form id="export-form" action="/export" method="get"><input type="hidden" name="username" value="${escapeHtml(username)}"><div class="history-actions"><span id="selection-count" class="selection-count">0 partie sélectionnée.</span><div class="history-action-buttons"><button id="select-all" class="secondary-button" type="button">Tout sélectionner</button><button class="secondary-button" name="all" value="1" type="submit">Tout télécharger</button><button type="submit">Exporter la sélection</button></div></div><ul class="history-list">${rows}</ul></form><script>
       const checkboxes = [...document.querySelectorAll('#export-form input[type="checkbox"]')];
       const selectAllButton = document.getElementById('select-all');
       const selectionCount = document.getElementById('selection-count');
@@ -180,7 +193,11 @@ function importPage(gameId: number, bgStatsUrl: string): Response {
 </main>`, "Importer dans BG Stats");
 }
 
-function bulkExportPage(gameIds: readonly number[]): Response {
+function bulkExportPage(
+  gameIds: readonly number[],
+  username?: string,
+  loadAll = false,
+): Response {
   return page(`<main>
   ${siteBrand()}
   <section class="card">
@@ -189,7 +206,9 @@ function bulkExportPage(gameIds: readonly number[]): Response {
     <p id="export-error" class="error" hidden></p>
   </section>
 </main><script>
-  const gameIds = ${JSON.stringify(gameIds)};
+  let gameIds = ${safeJson(gameIds)};
+  const username = ${safeJson(username ?? "")};
+  const loadAll = ${String(loadAll)};
   const status = document.getElementById("export-status");
   const errorBox = document.getElementById("export-error");
 
@@ -198,6 +217,28 @@ function bulkExportPage(gameIds: readonly number[]): Response {
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || "Export impossible.");
     return payload;
+  }
+
+  async function getHistoryPage(offset) {
+    const historyUrl = new URL("/history/data", window.location.origin);
+    historyUrl.searchParams.set("username", username);
+    historyUrl.searchParams.set("offset", String(offset));
+    const response = await fetch(historyUrl);
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || "Historique indisponible.");
+    return payload.games;
+  }
+
+  async function loadAllGameIds() {
+    const allGameIds = [];
+    let offset = 0;
+    while (true) {
+      status.textContent = "Chargement de l’historique… " + allGameIds.length + " parties trouvées";
+      const games = await getHistoryPage(offset);
+      allGameIds.push(...games.map((game) => game.gameId));
+      if (games.length < ${HISTORY_PAGE_SIZE}) return [...new Set(allGameIds)];
+      offset += games.length;
+    }
   }
 
   function resultPage(gameCount, downloadUrl, shareUrl) {
@@ -212,6 +253,8 @@ function bulkExportPage(gameIds: readonly number[]): Response {
 
   (async () => {
     try {
+      if (loadAll) gameIds = await loadAllGameIds();
+      if (gameIds.length === 0) throw new Error("Aucune partie trouvée dans cet historique.");
       const plays = [];
       for (let index = 0; index < gameIds.length; index += 5) {
         const batch = gameIds.slice(index, index + 5);
@@ -242,10 +285,13 @@ export default {
         } catch {
           return jsonError("Fichier d’export invalide.", 400);
         }
-        if (!Array.isArray(plays) || plays.length === 0 || plays.length > 100) {
-          return jsonError("La sélection doit contenir entre 1 et 100 parties.", 400);
+        if (!Array.isArray(plays) || plays.length === 0) {
+          return jsonError("La sélection doit contenir au moins une partie.", 400);
         }
         const exportFile = createBgStatsExportFile(plays as readonly BgStatsPlay[]);
+        if (new TextEncoder().encode(exportFile).byteLength > MAX_SHARE_BYTES) {
+          return jsonError("L’export est trop volumineux pour être partagé.", 413);
+        }
         const shareId = crypto.randomUUID();
         await env.SHARE_KV.put(`share/${shareId}`, exportFile, {
           expirationTtl: 86_400,
@@ -271,13 +317,28 @@ export default {
       return page(`<main>${siteBrand()}<section class="card"><h1>Numéro invalide</h1><p class="error">Saisissez un numéro de partie composé uniquement de chiffres.</p></section></main>`, "Numéro invalide");
     }
 
+    if (url.pathname === HISTORY_DATA_PATH) {
+      const username = url.searchParams.get("username")?.trim() ?? "";
+      const offsetValue = url.searchParams.get("offset") ?? "0";
+      const offset = Number(offsetValue);
+      if (username.length === 0 || username.length > 100 || !Number.isSafeInteger(offset) || offset < 0) {
+        return jsonError("Paramètres d’historique invalides.", 400);
+      }
+      try {
+        return Response.json({ games: await getHanabHistory(username, offset, HISTORY_PAGE_SIZE) });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Impossible de charger l’historique.";
+        return jsonError(message, 502);
+      }
+    }
+
     if (url.pathname === "/history") {
       const username = url.searchParams.get("username")?.trim() ?? "";
       if (username.length === 0 || username.length > 100) {
         return page(`<main>${siteBrand()}<section class="card"><h1>Pseudo invalide</h1><p class="error">Saisissez un pseudo Hanab Live valide.</p></section></main>`, "Pseudo invalide");
       }
       try {
-        return historyPage(username, await getHanabHistory(username));
+        return historyPage(username, await getHanabHistory(username, 0, HISTORY_PAGE_SIZE));
       } catch (error) {
         const message = error instanceof Error ? error.message : "Impossible de charger l’historique.";
         return page(`<main>${siteBrand()}<section class="card"><h1>Historique indisponible</h1><p class="error">${escapeHtml(message)}</p></section></main>`, "Historique indisponible");
@@ -285,6 +346,13 @@ export default {
     }
 
     if (url.pathname === "/export") {
+      if (url.searchParams.get("all") === "1") {
+        const username = url.searchParams.get("username")?.trim() ?? "";
+        if (username.length === 0 || username.length > 100) {
+          return jsonError("Pseudo invalide.", 400);
+        }
+        return bulkExportPage([], username, true);
+      }
       const gameIds = [...new Set(url.searchParams.getAll("gameId"))].filter((id) => /^\d+$/u.test(id)).slice(0, 100).map(Number);
       if (gameIds.length === 0) {
         return page(`<main>${siteBrand()}<section class="card"><h1>Aucune partie sélectionnée</h1><p class="error">Sélectionnez au moins une partie à importer.</p></section></main>`, "Aucune sélection");
