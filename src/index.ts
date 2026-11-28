@@ -123,7 +123,7 @@ function historyPage(username: string, games: readonly HanabGameSummary[]): Resp
   const rows = games.map((game) => `<li>
     <label class="game-row">
     <input id="game-${game.gameId}" name="gameId" value="${game.gameId}" type="checkbox" form="export-form" aria-label="Sélectionner la partie ${game.gameId}">
-    <span class="game-info"><span class="game-title">Partie #${game.gameId}</span><span class="game-meta">${escapeHtml(game.playerNames?.join(" · ") ?? "Joueurs inconnus")}<br>${escapeHtml(formatDate(game.startedAt))} · ${escapeHtml(game.endCondition)}</span></span>
+    <span class="game-info"><span class="game-title">Partie #${game.gameId}</span><span class="game-meta">${escapeHtml(game.options.variantName ?? `Variante ${game.options.variantId}`)} · ${escapeHtml(game.playerNames?.join(" · ") ?? "Joueurs inconnus")}<br>${escapeHtml(formatDate(game.startedAt))} · ${escapeHtml(game.endCondition)}</span></span>
     <span class="game-score">${game.score} pts</span>
     </label>
   </li>`).join("");

@@ -1,9 +1,14 @@
 const HANAB_BASE_URL = "https://hanab.live";
 
+type HanabVariantNames = Readonly<Record<string, string>>;
+
+let variantNamesPromise: Promise<HanabVariantNames> | undefined;
+
 export interface HanabExport {
   readonly playerNames: readonly string[];
   readonly options?: {
     readonly variantId: number;
+    readonly variantName?: string;
   };
   readonly seed?: string;
 }
@@ -12,6 +17,7 @@ export interface HanabGameSummary {
   readonly gameId: number;
   readonly options: {
     readonly variantId: number;
+    readonly variantName?: string;
   };
   readonly score: number;
   readonly endCondition: string;
@@ -30,6 +36,25 @@ async function getJson<T>(url: URL): Promise<T> {
     throw new Error(`Hanab Live returned HTTP ${response.status}.`);
   }
   return (await response.json()) as T;
+}
+
+async function getVariantNames(): Promise<HanabVariantNames> {
+  variantNamesPromise ??= getJson<HanabVariantNames>(
+    new URL("/api/v1/variants", HANAB_BASE_URL),
+  );
+  return variantNamesPromise;
+}
+
+async function addVariantName(summary: HanabGameSummary): Promise<HanabGameSummary> {
+  const variantNames = await getVariantNames();
+  const variantName = variantNames[String(summary.options.variantId)];
+  if (variantName === undefined) {
+    throw new Error(`Hanab Live returned an unknown variant (${summary.options.variantId}).`);
+  }
+  return {
+    ...summary,
+    options: { ...summary.options, variantName },
+  };
 }
 
 export async function getHanabGame(gameId: number): Promise<{
@@ -56,7 +81,7 @@ export async function getHanabGame(gameId: number): Promise<{
     throw new Error("The game is not available in Hanab Live history.");
   }
 
-  return { replay, summary };
+  return { replay, summary: await addVariantName(summary) };
 }
 
 export async function getHanabHistory(
@@ -68,5 +93,5 @@ export async function getHanabHistory(
   );
   historyUrl.searchParams.set("limit", "100");
   const page = await getJson<GamePage>(historyUrl);
-  return page.games.slice(0, 100);
+  return Promise.all(page.games.slice(0, 100).map(addVariantName));
 }

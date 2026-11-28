@@ -7,7 +7,7 @@ const replay = {
 
 const summary = {
   gameId: 42,
-  options: { variantId: 1 },
+  options: { variantId: 1, variantName: "6 Suits" },
   score: 25,
   endCondition: "normal",
   startedAt: "2026-11-27T12:00:00.000Z",
@@ -25,7 +25,7 @@ describe("BG Stats export", () => {
       playDate: "2026-11-27 12:00:00",
       durationMin: 42,
       location: "hanab.live",
-      board: "1",
+      board: "6 Suits",
       game: {
         name: "Hanabi",
         sourceGameId: "hanab-live",
@@ -78,7 +78,7 @@ describe("BG Stats export", () => {
         createBgStatsUrl(43, replay, {
           ...summary,
           gameId: 43,
-          options: { variantId: 5 },
+          options: { variantId: 5, variantName: "Rainbow (5 Suits)" },
         }),
       ).searchParams.get("data")!,
     );
@@ -107,7 +107,7 @@ describe("BG Stats export", () => {
         createBgStatsUrl(43, replay, {
           ...summary,
           gameId: 43,
-          options: { variantId: 5 },
+          options: { variantId: 5, variantName: "Rainbow (5 Suits)" },
         }),
       ).searchParams.get("data")!,
     );
@@ -115,6 +115,6 @@ describe("BG Stats export", () => {
 
     expect(data.games).toHaveLength(1);
     expect(data.plays[0].gameRefId).toBe(data.games[0].id);
-    expect(data.plays[0].board).toBe("5");
+    expect(data.plays[0].board).toBe("Rainbow (5 Suits)");
   });
 });

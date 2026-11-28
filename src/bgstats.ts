@@ -66,7 +66,10 @@ export function createBgStatsPlay(
     playDate: formatUtcDate(summary.startedAt),
     ...(durationMin === undefined ? {} : { durationMin }),
     location: BG_STATS_LOCATION_NAME,
-    board: String(variantId),
+    board:
+      replay.options?.variantName ??
+      summary.options.variantName ??
+      String(variantId),
     game: {
       name: "Hanabi",
       sourceGameId: BG_STATS_GAME_ID,
