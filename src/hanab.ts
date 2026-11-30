@@ -31,6 +31,7 @@ export interface HanabGameSummary {
   readonly startedAt: string;
   readonly finishedAt: string;
   readonly playerNames?: readonly string[];
+  readonly tags?: readonly string[];
 }
 
 interface GamePage {

@@ -12,6 +12,7 @@ const summary = {
   endCondition: "normal",
   startedAt: "2026-11-27T12:00:00.000Z",
   finishedAt: "2026-11-27T12:42:00.000Z",
+  tags: [],
 } as const;
 
 describe("BG Stats export", () => {
@@ -31,7 +32,7 @@ describe("BG Stats export", () => {
         sourceGameId: "hanab-live",
         bggId: 98778,
       },
-      comments: "#Manque5 #ManqueFaible #Normale",
+      comments: "Score: 25/30 · Fin: Normale · #Manque5 · #ManqueFaible · #Normale",
     });
     expect(data.players.every((player: { winner: boolean }) => player.winner)).toBe(
       true,
@@ -39,11 +40,11 @@ describe("BG Stats export", () => {
   });
 
   test.each([
-    [30, "#Parfait #Normale"],
-    [29, "#Manque1 #ManqueFaible #Normale"],
-    [25, "#Manque5 #ManqueFaible #Normale"],
-    [24, "#Manque6 #ManqueImportant #Normale"],
-    [0, "#ScoreNul #Manque30 #ManqueImportant #Normale"],
+    [30, "Score: 30/30 · Fin: Normale · #Parfait · #Normale"],
+    [29, "Score: 29/30 · Fin: Normale · #Manque1 · #ManqueFaible · #Normale"],
+    [25, "Score: 25/30 · Fin: Normale · #Manque5 · #ManqueFaible · #Normale"],
+    [24, "Score: 24/30 · Fin: Normale · #Manque6 · #ManqueImportant · #Normale"],
+    [0, "Score: 0/30 · Fin: Normale · #ScoreNul · #Manque30 · #ManqueImportant · #Normale"],
   ])("creates generic score tags for %s/30", (score, comments) => {
     const data = JSON.parse(
       new URL(
@@ -64,7 +65,26 @@ describe("BG Stats export", () => {
       ).searchParams.get("data")!,
     );
 
-    expect(data.comments).toBe("#Manque5 #ManqueFaible #Strikeout");
+    expect(data.comments).toBe("Score: 25/30 · Fin: Strikeout · #Manque5 · #ManqueFaible · #Strikeout");
+  });
+
+  test("includes the readable end reason and existing Hanab Live tags", () => {
+    const taggedSummary = {
+      ...summary,
+      score: 29,
+      endCondition: "terminatedByVote",
+      tags: ["H-Group", "reviewed"],
+    } as const;
+    const play = JSON.parse(
+      new URL(createBgStatsUrl(42, replay, taggedSummary)).searchParams.get("data")!,
+    );
+
+    expect(play.comments).toBe(
+      "Score: 29/30 · Fin: Arrêt par vote · Tags Hanab Live: H-Group, reviewed · #Manque1 · #ManqueFaible · #ArrêtParVote",
+    );
+
+    const file = JSON.parse(createBgStatsExportFile([play]));
+    expect(file.plays[0].comments).toBe(play.comments);
   });
 
   test("includes Hanabi's BoardGameGeek id in URL and file exports", () => {
@@ -75,7 +95,7 @@ describe("BG Stats export", () => {
 
     expect(play.game.bggId).toBe(98778);
     expect(data.games[0].bggId).toBe(98778);
-    expect(data.plays[0].comments).toBe("#Manque5 #ManqueFaible #Normale");
+    expect(data.plays[0].comments).toBe("Score: 25/30 · Fin: Normale · #Manque5 · #ManqueFaible · #Normale");
   });
 
   test("creates a multi-play import URL", () => {

@@ -89,6 +89,49 @@ function getGenericTags(summary: HanabGameSummary): readonly string[] {
   return tags;
 }
 
+function getEndConditionLabel(endCondition: string): string {
+  switch (endCondition) {
+    case "normal":
+      return "Normale";
+    case "strikeout":
+      return "Strikeout";
+    case "timeout":
+      return "Temps écoulé";
+    case "terminatedByPlayer":
+      return "Abandon par un joueur";
+    case "speedrunFail":
+      return "Échec du speedrun";
+    case "idleTimeout":
+      return "Inactivité";
+    case "characterSoftlock":
+      return "Blocage de personnage";
+    case "allOrNothingFail":
+      return "Échec All or Nothing";
+    case "allOrNothingSoftlock":
+      return "Blocage All or Nothing";
+    case "terminatedByVote":
+      return "Arrêt par vote";
+    default:
+      return endCondition;
+  }
+}
+
+function getComment(summary: HanabGameSummary): string {
+  const maxScore = summary.options.maxScore;
+  const score = Number.isFinite(maxScore) && maxScore !== undefined
+    ? `${summary.score}/${maxScore}`
+    : String(summary.score);
+  const parts = [
+    `Score: ${score}`,
+    `Fin: ${getEndConditionLabel(summary.endCondition)}`,
+  ];
+  if (summary.tags !== undefined && summary.tags.length > 0) {
+    parts.push(`Tags Hanab Live: ${summary.tags.join(", ")}`);
+  }
+  parts.push(...getGenericTags(summary));
+  return parts.join(" · ");
+}
+
 export function createBgStatsPlay(
   gameId: number,
   replay: HanabExport,
@@ -96,14 +139,13 @@ export function createBgStatsPlay(
 ): BgStatsPlay {
   const winner = summary.endCondition === "normal";
   const durationMin = getDurationMin(summary);
-  const tags = getGenericTags(summary);
   const variantId = replay.options?.variantId ?? summary.options.variantId;
   const play: BgStatsPlay = {
     sourceName: "Hanab Live",
     sourcePlayId: String(gameId),
     playDate: formatUtcDate(summary.finishedAt),
     ...(durationMin === undefined ? {} : { durationMin }),
-    ...(tags.length === 0 ? {} : { comments: tags.join(" ") }),
+    comments: getComment(summary),
     location: BG_STATS_LOCATION_NAME,
     board:
       replay.options?.variantName ??
