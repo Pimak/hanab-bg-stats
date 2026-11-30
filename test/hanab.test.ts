@@ -23,8 +23,11 @@ describe("Hanab Live variant names", () => {
           }],
         });
       }
-      if (input.pathname === "/api/v1/variants") {
-        return Response.json({ "0": "No Variant", "2": "Rainbow (5 Suits)" });
+      if (input.pathname === "/api/v1/variants-full") {
+        return Response.json({
+          "0": { name: "No Variant", maxScore: 25 },
+          "2": { name: "Rainbow (5 Suits)", maxScore: 25 },
+        });
       }
       throw new Error(`Unexpected URL: ${input.toString()}`);
     });
@@ -33,6 +36,7 @@ describe("Hanab Live variant names", () => {
     const { summary } = await getHanabGame(42);
 
     expect(summary.options.variantName).toBe("Rainbow (5 Suits)");
+    expect(summary.options.maxScore).toBe(25);
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 

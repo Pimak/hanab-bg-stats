@@ -1,14 +1,20 @@
 export const DEFAULT_HANAB_BASE_URL = "https://hanab.live";
 
-type HanabVariantNames = Readonly<Record<string, string>>;
+export interface HanabVariant {
+  readonly name: string;
+  readonly maxScore: number;
+}
 
-const variantNamesPromises = new Map<string, Promise<HanabVariantNames>>();
+type HanabVariants = Readonly<Record<string, HanabVariant>>;
+
+const variantsPromises = new Map<string, Promise<HanabVariants>>();
 
 export interface HanabExport {
   readonly playerNames: readonly string[];
   readonly options?: {
     readonly variantId: number;
     readonly variantName?: string;
+    readonly maxScore?: number;
   };
   readonly seed?: string;
 }
@@ -18,6 +24,7 @@ export interface HanabGameSummary {
   readonly options: {
     readonly variantId: number;
     readonly variantName?: string;
+    readonly maxScore?: number;
   };
   readonly score: number;
   readonly endCondition: string;
@@ -38,26 +45,30 @@ async function getJson<T>(url: URL): Promise<T> {
   return (await response.json()) as T;
 }
 
-async function getVariantNames(baseUrl: string): Promise<HanabVariantNames> {
-  let variantNamesPromise = variantNamesPromises.get(baseUrl);
-  if (variantNamesPromise === undefined) {
-    variantNamesPromise = getJson<HanabVariantNames>(
-      new URL("/api/v1/variants", baseUrl),
+async function getVariants(baseUrl: string): Promise<HanabVariants> {
+  let variantsPromise = variantsPromises.get(baseUrl);
+  if (variantsPromise === undefined) {
+    variantsPromise = getJson<HanabVariants>(
+      new URL("/api/v1/variants-full", baseUrl),
     );
-    variantNamesPromises.set(baseUrl, variantNamesPromise);
+    variantsPromises.set(baseUrl, variantsPromise);
   }
-  return variantNamesPromise;
+  return variantsPromise;
 }
 
 async function addVariantName(summary: HanabGameSummary, baseUrl: string): Promise<HanabGameSummary> {
-  const variantNames = await getVariantNames(baseUrl);
-  const variantName = variantNames[String(summary.options.variantId)];
-  if (variantName === undefined) {
+  const variants = await getVariants(baseUrl);
+  const variant = variants[String(summary.options.variantId)];
+  if (variant === undefined) {
     throw new Error(`Hanab Live returned an unknown variant (${summary.options.variantId}).`);
   }
   return {
     ...summary,
-    options: { ...summary.options, variantName },
+    options: {
+      ...summary.options,
+      variantName: variant.name,
+      maxScore: variant.maxScore,
+    },
   };
 }
 

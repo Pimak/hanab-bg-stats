@@ -7,7 +7,7 @@ const replay = {
 
 const summary = {
   gameId: 42,
-  options: { variantId: 1, variantName: "6 Suits" },
+  options: { variantId: 1, variantName: "6 Suits", maxScore: 30 },
   score: 25,
   endCondition: "normal",
   startedAt: "2026-11-27T12:00:00.000Z",
@@ -31,10 +31,40 @@ describe("BG Stats export", () => {
         sourceGameId: "hanab-live",
         bggId: 98778,
       },
+      comments: "#Manque5 #ManqueFaible #Normale",
     });
     expect(data.players.every((player: { winner: boolean }) => player.winner)).toBe(
       true,
     );
+  });
+
+  test.each([
+    [30, "#Parfait #Normale"],
+    [29, "#Manque1 #ManqueFaible #Normale"],
+    [25, "#Manque5 #ManqueFaible #Normale"],
+    [24, "#Manque6 #ManqueImportant #Normale"],
+    [0, "#ScoreNul #Manque30 #ManqueImportant #Normale"],
+  ])("creates generic score tags for %s/30", (score, comments) => {
+    const data = JSON.parse(
+      new URL(
+        createBgStatsUrl(42, replay, { ...summary, score: Number(score) }),
+      ).searchParams.get("data")!,
+    );
+
+    expect(data.comments).toBe(comments);
+  });
+
+  test("tags non-normal end conditions without custom Hanab tags", () => {
+    const data = JSON.parse(
+      new URL(
+        createBgStatsUrl(42, replay, {
+          ...summary,
+          endCondition: "strikeout",
+        }),
+      ).searchParams.get("data")!,
+    );
+
+    expect(data.comments).toBe("#Manque5 #ManqueFaible #Strikeout");
   });
 
   test("includes Hanabi's BoardGameGeek id in URL and file exports", () => {
@@ -45,6 +75,7 @@ describe("BG Stats export", () => {
 
     expect(play.game.bggId).toBe(98778);
     expect(data.games[0].bggId).toBe(98778);
+    expect(data.plays[0].comments).toBe("#Manque5 #ManqueFaible #Normale");
   });
 
   test("creates a multi-play import URL", () => {

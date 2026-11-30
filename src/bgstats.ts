@@ -21,6 +21,7 @@ export interface BgStatsPlay {
   readonly sourcePlayId: string;
   readonly playDate: string;
   readonly durationMin?: number;
+  readonly comments?: string;
   readonly location: string;
   /** BG Stats calls the board/variant field "board". */
   readonly board: string;
@@ -54,6 +55,40 @@ function getDurationMin(summary: HanabGameSummary): number | undefined {
   return Math.max(1, Math.round(durationMs / 60_000));
 }
 
+function getGenericTags(summary: HanabGameSummary): readonly string[] {
+  const tags: string[] = [];
+  const maxScore = summary.options.maxScore;
+  if (Number.isFinite(maxScore) && maxScore !== undefined && maxScore >= 0) {
+    if (summary.score === maxScore) {
+      tags.push("#Parfait");
+    } else {
+      if (summary.score === 0) tags.push("#ScoreNul");
+      const missing = maxScore - summary.score;
+      if (missing > 0) {
+        tags.push(`#Manque${missing}`);
+        tags.push(missing <= 5 ? "#ManqueFaible" : "#ManqueImportant");
+      }
+    }
+  }
+
+  switch (summary.endCondition) {
+    case "normal":
+      tags.push("#Normale");
+      break;
+    case "strikeout":
+      tags.push("#Strikeout");
+      break;
+    case "terminatedByPlayer":
+      tags.push("#Abandon");
+      break;
+    case "terminatedByVote":
+      tags.push("#ArrêtParVote");
+      break;
+  }
+
+  return tags;
+}
+
 export function createBgStatsPlay(
   gameId: number,
   replay: HanabExport,
@@ -61,12 +96,14 @@ export function createBgStatsPlay(
 ): BgStatsPlay {
   const winner = summary.endCondition === "normal";
   const durationMin = getDurationMin(summary);
+  const tags = getGenericTags(summary);
   const variantId = replay.options?.variantId ?? summary.options.variantId;
   const play: BgStatsPlay = {
     sourceName: "Hanab Live",
     sourcePlayId: String(gameId),
     playDate: formatUtcDate(summary.finishedAt),
     ...(durationMin === undefined ? {} : { durationMin }),
+    ...(tags.length === 0 ? {} : { comments: tags.join(" ") }),
     location: BG_STATS_LOCATION_NAME,
     board:
       replay.options?.variantName ??
@@ -166,6 +203,7 @@ export function createBgStatsExportFile(plays: readonly BgStatsPlay[]): string {
     playDate: play.playDate,
     entryDate: play.playDate,
     board: play.board,
+    ...(play.comments === undefined ? {} : { comments: play.comments }),
     manualWinner: false,
     locationRefId: BG_STATS_LOCATION_ID,
     rounds: 0,
