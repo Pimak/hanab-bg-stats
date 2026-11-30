@@ -3,6 +3,7 @@ import type { HanabExport, HanabGameSummary } from "./hanab.ts";
 export const BG_STATS_IMPORT_URL =
   "https://app.bgstatsapp.com/createPlay.html";
 const BG_STATS_GAME_ID = "hanab-live";
+const HANABI_BGG_ID = 98778;
 const BG_STATS_LOCATION_ID = 1;
 const BG_STATS_LOCATION_NAME = "hanab.live";
 
@@ -26,6 +27,7 @@ export interface BgStatsPlay {
   readonly game: {
     readonly name: string;
     readonly sourceGameId: string;
+    readonly bggId: number;
     readonly highestWins: boolean;
     readonly noPoints: boolean;
   };
@@ -63,7 +65,7 @@ export function createBgStatsPlay(
   const play: BgStatsPlay = {
     sourceName: "Hanab Live",
     sourcePlayId: String(gameId),
-    playDate: formatUtcDate(summary.startedAt),
+    playDate: formatUtcDate(summary.finishedAt),
     ...(durationMin === undefined ? {} : { durationMin }),
     location: BG_STATS_LOCATION_NAME,
     board:
@@ -73,6 +75,7 @@ export function createBgStatsPlay(
     game: {
       name: "Hanabi",
       sourceGameId: BG_STATS_GAME_ID,
+      bggId: HANABI_BGG_ID,
       highestWins: true,
       noPoints: false,
     },
@@ -130,6 +133,7 @@ export function createBgStatsExportFile(plays: readonly BgStatsPlay[]): string {
     uuid: stableUuid(`game:${play.game.sourceGameId}`),
     noPoints: play.game.noPoints,
     highestWins: play.game.highestWins,
+    bggId: play.game.bggId,
     cooperative: play.players.every((player) => player.winner),
     modificationDate: play.playDate,
     name: play.game.name,

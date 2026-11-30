@@ -22,18 +22,29 @@ describe("BG Stats export", () => {
     expect(data).toMatchObject({
       sourceName: "Hanab Live",
       sourcePlayId: "42",
-      playDate: "2026-11-27 12:00:00",
+      playDate: "2026-11-27 12:42:00",
       durationMin: 42,
       location: "hanab.live",
       board: "6 Suits",
       game: {
         name: "Hanabi",
         sourceGameId: "hanab-live",
+        bggId: 98778,
       },
     });
     expect(data.players.every((player: { winner: boolean }) => player.winner)).toBe(
       true,
     );
+  });
+
+  test("includes Hanabi's BoardGameGeek id in URL and file exports", () => {
+    const play = JSON.parse(
+      new URL(createBgStatsUrl(42, replay, summary)).searchParams.get("data")!,
+    );
+    const data = JSON.parse(createBgStatsExportFile([play]));
+
+    expect(play.game.bggId).toBe(98778);
+    expect(data.games[0].bggId).toBe(98778);
   });
 
   test("creates a multi-play import URL", () => {
