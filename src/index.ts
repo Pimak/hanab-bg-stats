@@ -118,7 +118,7 @@ const LOCALE_SCRIPT = `<script>
 (() => {
   const translations = {
     fr: {
-      "home": "accueil", "Import a game": "Importer une partie", "Enter a Hanab Live game number to generate a BG Stats QR code.": "Entrez le numéro d’une partie Hanab Live pour générer un QR code BG Stats.", "Game number": "Numéro de partie", "Show QR code": "Afficher le QR", "The QR code will contain the game data, ready to import.": "Le QR code contiendra les données de la partie, prêtes à importer.", "Import multiple games": "Importer plusieurs parties", "Your Hanab Live username": "Votre pseudo Hanab Live", "View history": "Voir l’historique", "Select the games to import into BG Stats.": "Sélectionnez ensuite les parties à importer dans BG Stats.", "Download everything": "Tout télécharger", "Hanab Live username": "Pseudo Hanab Live", "Since": "Depuis le", "Download all games": "Télécharger toutes les parties", "Leave the date empty to include your entire history.": "Laissez la date vide pour inclure tout l’historique.", "Import games from": "Pour importer les parties", "into the": "dans l’application", "Your latest games": "Vos dernières parties", "No games found for this username.": "Aucune partie trouvée pour ce pseudo.", "Select all": "Tout sélectionner", "Download all": "Tout télécharger", "Export selection": "Exporter la sélection", "game selected.": "partie sélectionnée.", "games selected.": "parties sélectionnées.", "Deselect all": "Tout désélectionner", "Scan to import": "Scannez pour importer", "is ready in BG Stats.": "est prête dans BG Stats.", "Open BG Stats on your phone, then scan this code.": "Ouvrez BG Stats sur votre téléphone puis scannez ce code.", "Open directly in BG Stats": "Ouvrir directement dans BG Stats", "Preparing export": "Préparation de l’export", "Preparing": "Préparation de", "games…": "parties…", "Export failed.": "L’export a échoué.", "Invalid number": "Numéro invalide", "Enter a game number containing digits only.": "Saisissez un numéro de partie composé uniquement de chiffres.", "Invalid username": "Pseudo invalide", "History unavailable": "Historique indisponible", "No game selected": "Aucune partie sélectionnée", "Select at least one game to import.": "Sélectionnez au moins une partie à importer.", "Expired link": "Lien expiré", "This share link is no longer available.": "Ce lien de partage n’est plus disponible.", "Select games": "Sélectionner des parties", "Hanab server": "Serveur Hanab", "Choose the Hanab Live server used for imports and history.": "Choisissez le serveur Hanab Live utilisé pour les imports et l’historique.", "Hanab Live URL": "URL Hanab Live", "Save": "Enregistrer", "Back to import": "Retour à l’import", "Configure server": "Configurer le serveur"
+      "home": "accueil", "Import a game": "Importer une partie", "Enter a Hanab Live game number to generate a BG Stats QR code.": "Entrez le numéro d’une partie Hanab Live pour générer un QR code BG Stats.", "Game number": "Numéro de partie", "Show QR code": "Afficher le QR", "The QR code will contain the game data, ready to import.": "Le QR code contiendra les données de la partie, prêtes à importer.", "Import multiple games": "Importer plusieurs parties", "Your Hanab Live username": "Votre pseudo Hanab Live", "View history": "Voir l’historique", "Select the games to import into BG Stats.": "Sélectionnez ensuite les parties à importer dans BG Stats.", "Download everything": "Tout télécharger", "Hanab Live username": "Pseudo Hanab Live", "Since": "Depuis le", "Download all games": "Télécharger toutes les parties", "Leave the date empty to include your entire history.": "Laissez la date vide pour inclure tout l’historique.", "Import games from": "Pour importer les parties", "into the": "dans l’application", "Your latest games": "Vos dernières parties", "No games found for this username.": "Aucune partie trouvée pour ce pseudo.", "Select all": "Tout sélectionner", "Download all": "Tout télécharger", "Export selection": "Exporter la sélection", "game selected.": "partie sélectionnée.", "games selected.": "parties sélectionnées.", "Deselect all": "Tout désélectionner", "Scan to import": "Scannez pour importer", "is ready in BG Stats.": "est prête dans BG Stats.", "Open BG Stats on your phone, then scan this code.": "Ouvrez BG Stats sur votre téléphone puis scannez ce code.", "Open directly in BG Stats": "Ouvrir directement dans BG Stats", "Preparing export": "Préparation de l’export", "Preparing": "Préparation de", "games…": "parties…", "Export failed.": "L’export a échoué.", "Invalid number": "Numéro invalide", "Enter a game number containing digits only.": "Saisissez un numéro de partie composé uniquement de chiffres.", "Invalid username": "Pseudo invalide", "History unavailable": "Historique indisponible", "No game selected": "Aucune partie sélectionnée", "Select at least one game to import.": "Sélectionnez au moins une partie à importer.", "Expired link": "Lien expiré", "This share link is no longer available.": "Ce lien de partage n’est plus disponible.", "Select games": "Sélectionner des parties", "Hanab server": "Serveur Hanab", "Choose the Hanab Live server used for imports and history.": "Choisissez le serveur Hanab Live utilisé pour les imports et l’historique.", "Hanab Live URL": "URL Hanab Live", "Save": "Enregistrer", "Back to import": "Retour à l’import", "Configure server": "Configurer le serveur", "Score:": "Score :", "Duration:": "Durée :", "Players:": "Joueurs :", "End:": "Fin :", "Unknown players": "Joueurs inconnus", "Unknown duration": "Durée inconnue", "Normal": "Normale", "Strikeout": "Strikeout", "Timeout": "Temps écoulé", "Terminated by player": "Abandon par un joueur", "Speedrun failed": "Échec du speedrun", "Idle timeout": "Inactivité", "Character softlock": "Blocage de personnage", "All or Nothing failed": "Échec All or Nothing", "All or Nothing softlock": "Blocage All or Nothing", "Terminated by vote": "Arrêt par vote"
     }
   };
   window.applyLocale = () => {
@@ -207,9 +207,12 @@ function page(content: string, title = SITE_NAME): Response {
       .game-row input { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
       .game-info { display: block; min-width: 0; }
       .game-title { display: block; color: #162c3d; font-weight: 800; line-height: 1.35; }
-      .game-meta { display: block; margin-top: 3px; color: #66717a; font-size: .83rem; line-height: 1.4; }
+      .game-meta { display: grid; gap: 2px; margin-top: 5px; color: #66717a; font-size: .83rem; line-height: 1.4; }
+      .game-meta-line { min-width: 0; }
+      .game-label { color: #526170; font-weight: 700; }
       .game-score { width: 72px; color: #1e6b5a; font-size: 1.15rem; font-weight: 800; text-align: right; white-space: nowrap; }
       .game-row:has(input:checked) .game-title, .game-row:has(input:checked) .game-meta, .game-row:has(input:checked) .game-score { color: #fff; }
+      .game-row:has(input:checked) .game-label { color: #d9eee7; }
       .history-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
       .history-action-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
       .selection-count { color: #66717a; font-size: .85rem; }
@@ -266,12 +269,37 @@ function formatDate(value: string): string {
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("en-GB", { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }).format(date);
 }
 
-function historyPage(username: string, games: readonly HanabGameSummary[]): Response {
+function formatDuration(startedAt: string, finishedAt: string): string {
+  const durationMs = new Date(finishedAt).getTime() - new Date(startedAt).getTime();
+  if (!Number.isFinite(durationMs) || durationMs <= 0) return "Unknown duration";
+  const totalMinutes = Math.max(1, Math.round(durationMs / 60_000));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return hours === 0 ? `${minutes} min` : `${hours} h ${String(minutes).padStart(2, "0")} min`;
+}
+
+function formatEndCondition(endCondition: string): string {
+  switch (endCondition) {
+    case "normal": return "Normal";
+    case "strikeout": return "Strikeout";
+    case "timeout": return "Timeout";
+    case "terminatedByPlayer": return "Terminated by player";
+    case "speedrunFail": return "Speedrun failed";
+    case "idleTimeout": return "Idle timeout";
+    case "characterSoftlock": return "Character softlock";
+    case "allOrNothingFail": return "All or Nothing failed";
+    case "allOrNothingSoftlock": return "All or Nothing softlock";
+    case "terminatedByVote": return "Terminated by vote";
+    default: return endCondition;
+  }
+}
+
+export function historyPage(username: string, games: readonly HanabGameSummary[]): Response {
   const rows = games.map((game) => `<li>
     <label class="game-row">
     <input id="game-${game.gameId}" name="gameId" value="${game.gameId}" type="checkbox" form="export-form" aria-label="Select game ${game.gameId}">
-    <span class="game-info"><span class="game-title">Game #${game.gameId}</span><span class="game-meta">${escapeHtml(game.options.variantName ?? `Variant ${game.options.variantId}`)} · ${escapeHtml(game.playerNames?.join(" · ") ?? "Unknown players")}<br>${escapeHtml(formatDate(game.startedAt))} · ${escapeHtml(game.endCondition)}</span></span>
-    <span class="game-score">${game.score} pts</span>
+    <span class="game-info"><span class="game-title">Game #${game.gameId}</span><span class="game-meta"><span class="game-meta-line">${escapeHtml(game.options.variantName ?? `Variant ${game.options.variantId}`)} · ${escapeHtml(formatDate(game.startedAt))}</span><span class="game-meta-line"><span class="game-label">Players:</span> ${escapeHtml(game.playerNames?.join(" · ") ?? "Unknown players")}</span><span class="game-meta-line"><span class="game-label">Duration:</span> ${escapeHtml(formatDuration(game.startedAt, game.finishedAt))} · <span class="game-label">End:</span> ${escapeHtml(formatEndCondition(game.endCondition))}</span></span></span>
+    <span class="game-score"><span class="game-label">Score:</span> ${game.score}/${game.options.maxScore ?? "?"}</span>
     </label>
   </li>`).join("");
   return page(`<main class="history-page">
