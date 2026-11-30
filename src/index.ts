@@ -1,11 +1,11 @@
 import { createBgStatsExportFile, createBgStatsUrl, createBgStatsPlay, type BgStatsPlay } from "./bgstats.ts";
 import { DEFAULT_HANAB_BASE_URL, getHanabGame, getHanabGames, getHanabHistory, type HanabGameSummary } from "./hanab.ts";
+import { createQrSvg } from "./qr.ts";
 
 const GAME_PATH = /^\/import\/(\d+)$/u;
 const EXPORT_DATA_PATH = /^\/export\/data\/(\d+)$/u;
 const SHARE_PATH = /^\/share\/([a-f0-9-]+)$/u;
 const HISTORY_DATA_PATH = "/history/data";
-const QR_CODE_BASE_URL = "https://api.qrserver.com/v1/create-qr-code/";
 type WorkerEnv = { readonly SHARE_KV: KVNamespace };
 const HISTORY_PAGE_SIZE = 100;
 const MAX_SHARE_BYTES = 20 * 1024 * 1024;
@@ -188,6 +188,7 @@ function page(content: string, title = SITE_NAME): Response {
       .qr-card h1 { max-width: none; font-size: clamp(2rem, 7vw, 3rem); }
       .qr-frame { display: inline-block; margin: 28px 0 18px; padding: 16px; border: 1px solid #e4dbce; border-radius: 18px; background: white; }
       .qr { display: block; width: min(100%, 280px); height: auto; aspect-ratio: 1; }
+      .qr svg { display: block; width: 100%; height: auto; }
       .game-id { margin-top: 8px; color: #1e6b5a; font-weight: 800; }
       .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 24px; font-size: .9rem; }
       a { color: #1e6b5a; font-weight: 750; }
@@ -326,18 +327,15 @@ export function historyPage(username: string, games: readonly HanabGameSummary[]
 </main>`, "Select games");
 }
 
-function importPage(gameId: number, bgStatsUrl: string): Response {
-  const qrUrl = new URL(QR_CODE_BASE_URL);
-  qrUrl.searchParams.set("size", "600x600");
-  qrUrl.searchParams.set("margin", "12");
-  qrUrl.searchParams.set("data", bgStatsUrl);
+export function importPage(gameId: number, bgStatsUrl: string): Response {
+  const qrSvg = createQrSvg(bgStatsUrl);
   return page(`<main>
   ${siteBrand()}
   <section class="card qr-card">
     <h1>Scan to import</h1>
     <p>Game <span class="game-id">#${gameId}</span> is ready in BG Stats.</p>
     <div class="qr-frame">
-      <img class="qr" src="${escapeHtml(qrUrl.toString())}" alt="QR code to import game ${gameId} into BG Stats" width="600" height="600">
+      <div class="qr" role="img" aria-label="QR code to import game ${gameId} into BG Stats">${qrSvg}</div>
     </div>
     <p>Open BG Stats on your phone, then scan this code.</p>
     <div class="actions"><a href="${escapeHtml(bgStatsUrl)}">Open directly in BG Stats</a></div>
@@ -345,7 +343,7 @@ function importPage(gameId: number, bgStatsUrl: string): Response {
 </main>`, "Import into BG Stats");
 }
 
-function bulkExportPage(
+export function bulkExportPage(
   gameIds: readonly number[],
   username?: string,
   loadAll = false,
@@ -400,13 +398,9 @@ function bulkExportPage(
     historyGames.push(...await getHistoryPage(0));
   }
 
-  function resultPage(gameCount, downloadUrl, shareUrl) {
-    const qrUrl = new URL("${QR_CODE_BASE_URL}");
-    qrUrl.searchParams.set("size", "600x600");
-    qrUrl.searchParams.set("margin", "12");
-    qrUrl.searchParams.set("data", shareUrl);
+  function resultPage(gameCount, downloadUrl, qrSvg) {
     document.body.innerHTML = \`<main>${siteBrand()}\n      <section class="card qr-card"><h1>Scan to import</h1><p><span class="game-id">\${gameCount} games</span> are ready in BG Stats.</p>
-      <div class="qr-frame"><img class="qr" src="\${qrUrl}" alt="QR code to import \${gameCount} games into BG Stats" width="600" height="600"></div>
+      <div class="qr-frame"><div class="qr" role="img" aria-label="QR code to import \${gameCount} games into BG Stats">\${qrSvg}</div></div>
       <p>Scan the code to download the file, then open it with BG Stats.</p><div class="actions"><a href="\${downloadUrl}">Download the BG Stats file</a></div></section></main>\`;
     window.applyLocale?.();
   }
@@ -424,7 +418,7 @@ function bulkExportPage(
       const shareResponse = await fetch("/share", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(plays) });
       const sharePayload = await shareResponse.json();
       if (!shareResponse.ok) throw new Error(sharePayload.error || "Unable to create the share link.");
-      resultPage(plays.length, sharePayload.shareUrl, sharePayload.shareUrl);
+      resultPage(plays.length, sharePayload.shareUrl, sharePayload.qrSvg);
     } catch (error) {
       errorBox.hidden = false;
       errorBox.textContent = error instanceof Error ? error.message : "Export unavailable.";
@@ -471,7 +465,8 @@ export default {
           expirationTtl: 86_400,
         });
         const shareUrl = new URL(`/share/${shareId}`, url);
-        return Response.json({ shareUrl: shareUrl.toString() });
+        const shareUrlString = shareUrl.toString();
+        return Response.json({ shareUrl: shareUrlString, qrSvg: createQrSvg(shareUrlString) });
       }
       if (request.method === "POST" && url.pathname === "/export/data") {
         let payload: { gameIds?: unknown; summaries?: unknown };

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { createExportFilename, historyPage } from "../src/index.ts";
+import { bulkExportPage, createExportFilename, historyPage, importPage } from "../src/index.ts";
+import { createQrSvg } from "../src/qr.ts";
 import type { HanabGameSummary } from "../src/hanab.ts";
 
 describe("export filename", () => {
@@ -30,5 +31,36 @@ describe("history page", () => {
     expect(html).toContain("End:</span> Terminated by vote");
     expect(html).toContain("Score:</span> 29/30");
     expect(html).toContain('name="gameId" value="42" type="checkbox"');
+  });
+});
+
+describe("local QR codes", () => {
+  const importUrl = "bgstats://import?data=%7B%22sourcePlayId%22%3A%2242%22%7D";
+  const shareUrl = "https://hanab-bgstats.example/share/01234567-89ab-4cde-8fab-0123456789ab";
+
+  test("renders a local QR container for a single-game import", async () => {
+    const html = await importPage(42, importUrl).text();
+    expect(html).not.toContain("api.qrserver.com");
+    expect(html).toContain("role=\"img\"");
+    expect(html).toContain("<svg");
+  });
+
+  test("prepares the multiple-game export page for the local QR SVG", async () => {
+    const html = await bulkExportPage([42]).text();
+    expect(html).not.toContain("api.qrserver.com");
+    expect(html).toContain("sharePayload.qrSvg");
+    expect(html).toContain('role="img"');
+  });
+
+  test("encodes the exact payload in a valid local QR matrix", () => {
+    const first = createQrSvg(importUrl);
+    const samePayload = createQrSvg(importUrl);
+    const differentPayload = createQrSvg(shareUrl);
+
+    expect(first).toBe(samePayload);
+    expect(first).toMatch(/^<svg [^>]+viewBox="0 0 \d+ \d+"/u);
+    expect(first).toContain("<path");
+    expect(first).not.toContain("api.qrserver.com");
+    expect(differentPayload).not.toBe(first);
   });
 });
