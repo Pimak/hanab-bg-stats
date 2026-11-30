@@ -135,7 +135,7 @@ describe("share payload validation", () => {
     const response = await worker.fetch(new Request("https://example.test/share", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(Array.from({ length: 1001 }, (_, index) => ({ ...validPlay, sourcePlayId: String(index) }))),
+      body: JSON.stringify(Array.from({ length: 101 }, (_, index) => ({ ...validPlay, sourcePlayId: String(index) }))),
     }), env);
 
     expect(response.status).toBe(400);
