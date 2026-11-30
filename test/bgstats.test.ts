@@ -32,27 +32,21 @@ describe("BG Stats export", () => {
         sourceGameId: "hanab-live",
         bggId: 98778,
       },
-      comments: "Score: 25/30 · Fin: Normale · #Manque5 · #ManqueFaible · #Normale",
+      comments: "Score : 25/30\nFin : Normale",
     });
     expect(data.players.every((player: { winner: boolean }) => player.winner)).toBe(
       true,
     );
   });
 
-  test.each([
-    [30, "Score: 30/30 · Fin: Normale · #Parfait · #Normale"],
-    [29, "Score: 29/30 · Fin: Normale · #Manque1 · #ManqueFaible · #Normale"],
-    [25, "Score: 25/30 · Fin: Normale · #Manque5 · #ManqueFaible · #Normale"],
-    [24, "Score: 24/30 · Fin: Normale · #Manque6 · #ManqueImportant · #Normale"],
-    [0, "Score: 0/30 · Fin: Normale · #ScoreNul · #Manque30 · #ManqueImportant · #Normale"],
-  ])("creates generic score tags for %s/30", (score, comments) => {
+  test.each([30, 29, 25, 24, 0])("does not add generated tags for %s/30", (score) => {
     const data = JSON.parse(
       new URL(
         createBgStatsUrl(42, replay, { ...summary, score: Number(score) }),
       ).searchParams.get("data")!,
     );
 
-    expect(data.comments).toBe(comments);
+    expect(data.comments).toBe("Score : " + score + "/30\nFin : Normale");
   });
 
   test("tags non-normal end conditions without custom Hanab tags", () => {
@@ -65,7 +59,7 @@ describe("BG Stats export", () => {
       ).searchParams.get("data")!,
     );
 
-    expect(data.comments).toBe("Score: 25/30 · Fin: Strikeout · #Manque5 · #ManqueFaible · #Strikeout");
+    expect(data.comments).toBe("Score : 25/30\nFin : Strikeout");
   });
 
   test("includes the readable end reason and existing Hanab Live tags", () => {
@@ -80,7 +74,7 @@ describe("BG Stats export", () => {
     );
 
     expect(play.comments).toBe(
-      "Score: 29/30 · Fin: Arrêt par vote · Tags Hanab Live: H-Group, reviewed · #Manque1 · #ManqueFaible · #ArrêtParVote",
+      "Score : 29/30\nFin : Arrêt par vote\nTags : H-Group, reviewed",
     );
 
     const file = JSON.parse(createBgStatsExportFile([play]));
@@ -95,7 +89,7 @@ describe("BG Stats export", () => {
 
     expect(play.game.bggId).toBe(98778);
     expect(data.games[0].bggId).toBe(98778);
-    expect(data.plays[0].comments).toBe("Score: 25/30 · Fin: Normale · #Manque5 · #ManqueFaible · #Normale");
+    expect(data.plays[0].comments).toBe("Score : 25/30\nFin : Normale");
   });
 
   test("creates a multi-play import URL", () => {

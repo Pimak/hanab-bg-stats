@@ -55,40 +55,6 @@ function getDurationMin(summary: HanabGameSummary): number | undefined {
   return Math.max(1, Math.round(durationMs / 60_000));
 }
 
-function getGenericTags(summary: HanabGameSummary): readonly string[] {
-  const tags: string[] = [];
-  const maxScore = summary.options.maxScore;
-  if (Number.isFinite(maxScore) && maxScore !== undefined && maxScore >= 0) {
-    if (summary.score === maxScore) {
-      tags.push("#Parfait");
-    } else {
-      if (summary.score === 0) tags.push("#ScoreNul");
-      const missing = maxScore - summary.score;
-      if (missing > 0) {
-        tags.push(`#Manque${missing}`);
-        tags.push(missing <= 5 ? "#ManqueFaible" : "#ManqueImportant");
-      }
-    }
-  }
-
-  switch (summary.endCondition) {
-    case "normal":
-      tags.push("#Normale");
-      break;
-    case "strikeout":
-      tags.push("#Strikeout");
-      break;
-    case "terminatedByPlayer":
-      tags.push("#Abandon");
-      break;
-    case "terminatedByVote":
-      tags.push("#ArrêtParVote");
-      break;
-  }
-
-  return tags;
-}
-
 function getEndConditionLabel(endCondition: string): string {
   switch (endCondition) {
     case "normal":
@@ -121,15 +87,11 @@ function getComment(summary: HanabGameSummary): string {
   const score = Number.isFinite(maxScore) && maxScore !== undefined
     ? `${summary.score}/${maxScore}`
     : String(summary.score);
-  const parts = [
-    `Score: ${score}`,
-    `Fin: ${getEndConditionLabel(summary.endCondition)}`,
-  ];
+  const parts = [`Score : ${score}`, `Fin : ${getEndConditionLabel(summary.endCondition)}`];
   if (summary.tags !== undefined && summary.tags.length > 0) {
-    parts.push(`Tags Hanab Live: ${summary.tags.join(", ")}`);
+    parts.push(`Tags : ${summary.tags.join(", ")}`);
   }
-  parts.push(...getGenericTags(summary));
-  return parts.join(" · ");
+  return parts.join("\n");
 }
 
 export function createBgStatsPlay(
