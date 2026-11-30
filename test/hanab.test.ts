@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { getHanabGame, getHanabHistory } from "../src/hanab.ts";
+import { getHanabGame, getHanabGames, getHanabHistory } from "../src/hanab.ts";
+
+const originalFetch = globalThis.fetch;
 
 afterEach(() => {
-  vi.unstubAllGlobals();
+  globalThis.fetch = originalFetch;
 });
 
 describe("Hanab Live variant names", () => {
@@ -31,7 +33,7 @@ describe("Hanab Live variant names", () => {
       }
       throw new Error(`Unexpected URL: ${input.toString()}`);
     });
-    vi.stubGlobal("fetch", fetchMock);
+    globalThis.fetch = fetchMock as typeof fetch;
 
     const { summary } = await getHanabGame(42);
 
@@ -42,9 +44,7 @@ describe("Hanab Live variant names", () => {
 
   test("uses a configured Hanab-compatible server", async () => {
     const requestedOrigins: string[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(String(input));
         requestedOrigins.push(url.origin);
         if (url.pathname === "/export/7") return Response.json({ playerNames: ["Bob"] });
@@ -62,8 +62,7 @@ describe("Hanab Live variant names", () => {
           return Response.json({ "0": { name: "No Variant", maxScore: 25 } });
         }
         throw new Error(`Unexpected URL: ${url.toString()}`);
-      }),
-    );
+      }) as typeof fetch;
 
     await getHanabGame(7, "https://hanab.example.test");
 
@@ -78,9 +77,7 @@ describe("Hanab Live variant names", () => {
 describe("Hanab Live history", () => {
   test("loads the requested history page", async () => {
     const requestedUrls: URL[] = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
         const url = new URL(String(input));
         requestedUrls.push(url);
         if (url.pathname === "/api/v1/history/Alice") {
@@ -99,13 +96,33 @@ describe("Hanab Live history", () => {
           return Response.json({ "2": { name: "Rainbow (5 Suits)", maxScore: 25 } });
         }
         throw new Error(`Unexpected URL: ${url}`);
-      }),
-    );
+      }) as typeof fetch;
 
     const games = await getHanabHistory("Alice", 100, 100);
 
     expect(requestedUrls[0]?.searchParams.get("limit")).toBe("100");
     expect(requestedUrls[0]?.searchParams.get("offset")).toBe("100");
     expect(games[0]).toMatchObject({ gameId: 42, options: { variantName: "Rainbow (5 Suits)" } });
+  });
+
+  test("loads one replay per game without requesting history again", async () => {
+    const requestedUrls: URL[] = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      requestedUrls.push(url);
+      if (url.pathname === "/export/42") return Response.json({ playerNames: ["Alice"] });
+      if (url.pathname === "/export/43") return Response.json({ playerNames: ["Bob"] });
+      throw new Error(`Unexpected URL: ${url.toString()}`);
+    }) as typeof fetch;
+
+    const summaries = [
+      { gameId: 42, options: { variantId: 0 }, score: 25, endCondition: "normal", startedAt: "2026-11-27T12:00:00.000Z", finishedAt: "2026-11-27T12:42:00.000Z" },
+      { gameId: 43, options: { variantId: 5, variantName: "Rainbow", maxScore: 30 }, score: 30, endCondition: "normal", startedAt: "2026-11-27T13:00:00.000Z", finishedAt: "2026-11-27T13:42:00.000Z" },
+    ];
+
+    await getHanabGames([42, 43], summaries);
+
+    expect(requestedUrls.map((url) => url.pathname)).toEqual(["/export/42", "/export/43"]);
+    expect(requestedUrls).toHaveLength(2);
   });
 });

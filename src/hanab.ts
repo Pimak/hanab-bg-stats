@@ -45,6 +45,10 @@ async function getJson<T>(url: URL): Promise<T> {
   return (await response.json()) as T;
 }
 
+async function getHanabReplay(gameId: number, baseUrl: string): Promise<HanabExport> {
+  return getJson<HanabExport>(new URL(`/export/${gameId}`, baseUrl));
+}
+
 async function getVariants(baseUrl: string): Promise<HanabVariants> {
   let variantsPromise = variantsPromises.get(baseUrl);
   if (variantsPromise === undefined) {
@@ -79,8 +83,7 @@ export async function getHanabGame(
   readonly replay: HanabExport;
   readonly summary: HanabGameSummary;
 }> {
-  const replayUrl = new URL(`/export/${gameId}`, baseUrl);
-  const replay = await getJson<HanabExport>(replayUrl);
+  const replay = await getHanabReplay(gameId, baseUrl);
   const firstPlayer = replay.playerNames[0];
   if (firstPlayer === undefined) {
     throw new Error("The Hanab Live export has no players.");
@@ -100,6 +103,25 @@ export async function getHanabGame(
   }
 
   return { replay, summary: await addVariantName(summary, baseUrl) };
+}
+
+export async function getHanabGames(
+  gameIds: readonly number[],
+  summaries: readonly HanabGameSummary[],
+  baseUrl = DEFAULT_HANAB_BASE_URL,
+): Promise<readonly { readonly gameId: number; readonly replay: HanabExport; readonly summary: HanabGameSummary }[]> {
+  const summariesByGameId = new Map(summaries.map((summary) => [summary.gameId, summary]));
+  return Promise.all(gameIds.map(async (gameId) => {
+    const summary = summariesByGameId.get(gameId);
+    if (summary === undefined) {
+      throw new Error(`The game ${gameId} is not available in Hanab Live history.`);
+    }
+    return {
+      gameId,
+      replay: await getHanabReplay(gameId, baseUrl),
+      summary,
+    };
+  }));
 }
 
 export async function getHanabHistory(

@@ -1,5 +1,5 @@
 import { createBgStatsExportFile, createBgStatsUrl, createBgStatsPlay, type BgStatsPlay } from "./bgstats.ts";
-import { DEFAULT_HANAB_BASE_URL, getHanabGame, getHanabHistory, type HanabGameSummary } from "./hanab.ts";
+import { DEFAULT_HANAB_BASE_URL, getHanabGame, getHanabGames, getHanabHistory, type HanabGameSummary } from "./hanab.ts";
 
 const GAME_PATH = /^\/import\/(\d+)$/u;
 const EXPORT_DATA_PATH = /^\/export\/data\/(\d+)$/u;
@@ -338,13 +338,6 @@ function bulkExportPage(
   const status = document.getElementById("export-status");
   const errorBox = document.getElementById("export-error");
 
-  async function getPlay(gameId) {
-    const response = await fetch("/export/data/" + gameId);
-    const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error || "Export unavailable.");
-    return payload;
-  }
-
   async function getHistoryPage(offset) {
     const historyUrl = new URL("/history/data", window.location.origin);
     historyUrl.searchParams.set("username", username);
@@ -366,9 +359,17 @@ function bulkExportPage(
       status.textContent = "Loading history… " + allGameIds.length + " games found";
       const games = await getHistoryPage(offset);
       allGameIds.push(...games.filter(isOnOrAfterSince).map((game) => game.gameId));
+      historyGames.push(...games);
       if (games.length < ${HISTORY_PAGE_SIZE}) return [...new Set(allGameIds)];
       offset += games.length;
     }
+  }
+
+  const historyGames = [];
+
+  async function loadSelectedHistory() {
+    if (historyGames.length > 0) return;
+    historyGames.push(...await getHistoryPage(0));
   }
 
   function resultPage(gameCount, downloadUrl, shareUrl) {
@@ -386,12 +387,12 @@ function bulkExportPage(
     try {
       if (loadAll) gameIds = await loadAllGameIds();
       if (gameIds.length === 0) throw new Error("No games found in this history.");
-      const plays = [];
-      for (let index = 0; index < gameIds.length; index += 5) {
-        const batch = gameIds.slice(index, index + 5);
-        plays.push(...await Promise.all(batch.map(getPlay)));
-        status.textContent = (index + batch.length) + " / " + gameIds.length + " games prepared…";
-      }
+      await loadSelectedHistory();
+      status.textContent = "Preparing " + gameIds.length + " games…";
+      const exportResponse = await fetch("/export/data", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ gameIds, summaries: historyGames }) });
+      const exportPayload = await exportResponse.json();
+      if (!exportResponse.ok) throw new Error(exportPayload.error || "Export unavailable.");
+      const plays = exportPayload.plays;
       const shareResponse = await fetch("/share", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(plays) });
       const sharePayload = await shareResponse.json();
       if (!shareResponse.ok) throw new Error(sharePayload.error || "Unable to create the share link.");
@@ -443,6 +444,29 @@ export default {
         });
         const shareUrl = new URL(`/share/${shareId}`, url);
         return Response.json({ shareUrl: shareUrl.toString() });
+      }
+      if (request.method === "POST" && url.pathname === "/export/data") {
+        let payload: { gameIds?: unknown; summaries?: unknown };
+        try {
+          payload = await request.json() as typeof payload;
+        } catch {
+          return jsonError("Invalid export request.", 400);
+        }
+        if (!Array.isArray(payload.gameIds) || !Array.isArray(payload.summaries) || payload.gameIds.length === 0 || payload.gameIds.length > 100) {
+          return jsonError("Invalid export request.", 400);
+        }
+        const gameIds = [...new Set(payload.gameIds)].filter((gameId): gameId is number => typeof gameId === "number" && Number.isSafeInteger(gameId) && gameId >= 0);
+        const summaries = payload.summaries as HanabGameSummary[];
+        if (gameIds.length !== payload.gameIds.length || summaries.some((summary) => typeof summary?.gameId !== "number")) {
+          return jsonError("Invalid export request.", 400);
+        }
+        try {
+          const games = await getHanabGames(gameIds, summaries, configuredHanabBaseUrl(request));
+          return Response.json({ plays: games.map(({ gameId, replay, summary }) => createBgStatsPlay(gameId, replay, summary)) });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Export unavailable.";
+          return jsonError(message, 502);
+        }
       }
       return jsonError("Only GET is supported.", 405);
     }
