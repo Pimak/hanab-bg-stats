@@ -1,8 +1,8 @@
-const HANAB_BASE_URL = "https://hanab.live";
+export const DEFAULT_HANAB_BASE_URL = "https://hanab.live";
 
 type HanabVariantNames = Readonly<Record<string, string>>;
 
-let variantNamesPromise: Promise<HanabVariantNames> | undefined;
+const variantNamesPromises = new Map<string, Promise<HanabVariantNames>>();
 
 export interface HanabExport {
   readonly playerNames: readonly string[];
@@ -38,15 +38,19 @@ async function getJson<T>(url: URL): Promise<T> {
   return (await response.json()) as T;
 }
 
-async function getVariantNames(): Promise<HanabVariantNames> {
-  variantNamesPromise ??= getJson<HanabVariantNames>(
-    new URL("/api/v1/variants", HANAB_BASE_URL),
-  );
+async function getVariantNames(baseUrl: string): Promise<HanabVariantNames> {
+  let variantNamesPromise = variantNamesPromises.get(baseUrl);
+  if (variantNamesPromise === undefined) {
+    variantNamesPromise = getJson<HanabVariantNames>(
+      new URL("/api/v1/variants", baseUrl),
+    );
+    variantNamesPromises.set(baseUrl, variantNamesPromise);
+  }
   return variantNamesPromise;
 }
 
-async function addVariantName(summary: HanabGameSummary): Promise<HanabGameSummary> {
-  const variantNames = await getVariantNames();
+async function addVariantName(summary: HanabGameSummary, baseUrl: string): Promise<HanabGameSummary> {
+  const variantNames = await getVariantNames(baseUrl);
   const variantName = variantNames[String(summary.options.variantId)];
   if (variantName === undefined) {
     throw new Error(`Hanab Live returned an unknown variant (${summary.options.variantId}).`);
@@ -57,11 +61,14 @@ async function addVariantName(summary: HanabGameSummary): Promise<HanabGameSumma
   };
 }
 
-export async function getHanabGame(gameId: number): Promise<{
+export async function getHanabGame(
+  gameId: number,
+  baseUrl = DEFAULT_HANAB_BASE_URL,
+): Promise<{
   readonly replay: HanabExport;
   readonly summary: HanabGameSummary;
 }> {
-  const replayUrl = new URL(`/export/${gameId}`, HANAB_BASE_URL);
+  const replayUrl = new URL(`/export/${gameId}`, baseUrl);
   const replay = await getJson<HanabExport>(replayUrl);
   const firstPlayer = replay.playerNames[0];
   if (firstPlayer === undefined) {
@@ -70,7 +77,7 @@ export async function getHanabGame(gameId: number): Promise<{
 
   const historyUrl = new URL(
     `/api/v1/history/${encodeURIComponent(firstPlayer)}`,
-    HANAB_BASE_URL,
+    baseUrl,
   );
   historyUrl.searchParams.set("start", String(gameId));
   historyUrl.searchParams.set("end", String(gameId));
@@ -81,20 +88,21 @@ export async function getHanabGame(gameId: number): Promise<{
     throw new Error("The game is not available in Hanab Live history.");
   }
 
-  return { replay, summary: await addVariantName(summary) };
+  return { replay, summary: await addVariantName(summary, baseUrl) };
 }
 
 export async function getHanabHistory(
   username: string,
   offset = 0,
   limit = 100,
+  baseUrl = DEFAULT_HANAB_BASE_URL,
 ): Promise<readonly HanabGameSummary[]> {
   const historyUrl = new URL(
     `/api/v1/history/${encodeURIComponent(username)}`,
-    HANAB_BASE_URL,
+    baseUrl,
   );
   historyUrl.searchParams.set("limit", String(limit));
   historyUrl.searchParams.set("offset", String(offset));
   const page = await getJson<GamePage>(historyUrl);
-  return Promise.all(page.games.map(addVariantName));
+  return Promise.all(page.games.map((game) => addVariantName(game, baseUrl)));
 }

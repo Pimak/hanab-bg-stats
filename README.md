@@ -29,6 +29,13 @@ http://localhost:8787/
 The result page displays a QR code containing the BG Stats import URL, along
 with a direct link in case the page is already open on the importing device.
 
+## Alternate Hanab Live servers
+
+Open **Configure server** on the home page to choose another Hanab Live-compatible
+server. The setting is saved in a browser cookie and applies to individual imports,
+history lookups, and bulk exports on that browser. The default remains
+`https://hanab.live`.
+
 ## Deployment
 
 ```sh

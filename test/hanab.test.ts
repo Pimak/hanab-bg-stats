@@ -35,6 +35,38 @@ describe("Hanab Live variant names", () => {
     expect(summary.options.variantName).toBe("Rainbow (5 Suits)");
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
+
+  test("uses a configured Hanab-compatible server", async () => {
+    const requestedOrigins: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = new URL(String(input));
+        requestedOrigins.push(url.origin);
+        if (url.pathname === "/export/7") return Response.json({ playerNames: ["Bob"] });
+        if (url.pathname === "/api/v1/history/Bob") {
+          return Response.json({ games: [{
+            gameId: 7,
+            options: { variantId: 0 },
+            score: 25,
+            endCondition: "normal",
+            startedAt: "2026-11-27T12:00:00.000Z",
+            finishedAt: "2026-11-27T12:42:00.000Z",
+          }] });
+        }
+        if (url.pathname === "/api/v1/variants") return Response.json({ "0": "No Variant" });
+        throw new Error(`Unexpected URL: ${url.toString()}`);
+      }),
+    );
+
+    await getHanabGame(7, "https://hanab.example.test");
+
+    expect(requestedOrigins).toEqual([
+      "https://hanab.example.test",
+      "https://hanab.example.test",
+      "https://hanab.example.test",
+    ]);
+  });
 });
 
 describe("Hanab Live history", () => {

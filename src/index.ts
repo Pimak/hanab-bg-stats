@@ -1,5 +1,5 @@
 import { createBgStatsExportFile, createBgStatsUrl, createBgStatsPlay, type BgStatsPlay } from "./bgstats.ts";
-import { getHanabGame, getHanabHistory, type HanabGameSummary } from "./hanab.ts";
+import { DEFAULT_HANAB_BASE_URL, getHanabGame, getHanabHistory, type HanabGameSummary } from "./hanab.ts";
 
 const GAME_PATH = /^\/import\/(\d+)$/u;
 const EXPORT_DATA_PATH = /^\/export\/data\/(\d+)$/u;
@@ -10,6 +10,58 @@ type WorkerEnv = { readonly SHARE_KV: KVNamespace };
 const HISTORY_PAGE_SIZE = 100;
 const MAX_SHARE_BYTES = 20 * 1024 * 1024;
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
+const HANAB_BASE_URL_COOKIE = "hanab_base_url";
+const HANAB_BASE_URL_MAX_AGE = 31_536_000;
+
+function normalizeHanabBaseUrl(value: string): string | undefined {
+  try {
+    const url = new URL(value.trim());
+    if (!/^https?:$/u.test(url.protocol) || url.username || url.password || url.search || url.hash || url.pathname !== "/") {
+      return undefined;
+    }
+    return url.origin;
+  } catch {
+    return undefined;
+  }
+}
+
+function cookieValue(request: Request, name: string): string | undefined {
+  const cookies = request.headers.get("cookie")?.split(";") ?? [];
+  for (const cookie of cookies) {
+    const separator = cookie.indexOf("=");
+    if (separator < 0 || cookie.slice(0, separator).trim() !== name) continue;
+    try {
+      return decodeURIComponent(cookie.slice(separator + 1).trim());
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+function configuredHanabBaseUrl(request: Request): string {
+  return normalizeHanabBaseUrl(cookieValue(request, HANAB_BASE_URL_COOKIE) ?? "") ?? DEFAULT_HANAB_BASE_URL;
+}
+
+function settingsPage(baseUrl: string, error?: string): Response {
+  return page(`<main>
+  ${siteBrand()}
+  <section class="card">
+    <h1>Hanab server</h1>
+    <p>Choose the Hanab Live server used for imports and history.</p>
+    ${error === undefined ? "" : `<p class="error">${escapeHtml(error)}</p>`}
+    <form action="/settings" method="post">
+      <label for="base-url">Hanab Live URL</label>
+      <div class="input-row">
+        <input id="base-url" name="baseUrl" type="url" value="${escapeHtml(baseUrl)}" placeholder="https://hanab.live" required>
+        <button type="submit">Save</button>
+      </div>
+      <p class="hint">Use the public URL of a Hanab Live-compatible server, for example https://hanab.live.</p>
+    </form>
+    <p class="hint service-hint"><a class="plain-link" href="/">Back to import</a></p>
+  </section>
+</main>`, "Hanab server settings");
+}
 
 function normalizeSinceDate(value: string | null): string | undefined {
   const since = value?.trim() ?? "";
@@ -66,7 +118,7 @@ const LOCALE_SCRIPT = `<script>
 (() => {
   const translations = {
     fr: {
-      "home": "accueil", "Import a game": "Importer une partie", "Enter a Hanab Live game number to generate a BG Stats QR code.": "Entrez le numéro d’une partie Hanab Live pour générer un QR code BG Stats.", "Game number": "Numéro de partie", "Show QR code": "Afficher le QR", "The QR code will contain the game data, ready to import.": "Le QR code contiendra les données de la partie, prêtes à importer.", "Import multiple games": "Importer plusieurs parties", "Your Hanab Live username": "Votre pseudo Hanab Live", "View history": "Voir l’historique", "Select the games to import into BG Stats.": "Sélectionnez ensuite les parties à importer dans BG Stats.", "Download everything": "Tout télécharger", "Hanab Live username": "Pseudo Hanab Live", "Since": "Depuis le", "Download all games": "Télécharger toutes les parties", "Leave the date empty to include your entire history.": "Laissez la date vide pour inclure tout l’historique.", "Import games from": "Pour importer les parties", "into the": "dans l’application", "Your latest games": "Vos dernières parties", "No games found for this username.": "Aucune partie trouvée pour ce pseudo.", "Select all": "Tout sélectionner", "Download all": "Tout télécharger", "Export selection": "Exporter la sélection", "game selected.": "partie sélectionnée.", "games selected.": "parties sélectionnées.", "Deselect all": "Tout désélectionner", "Scan to import": "Scannez pour importer", "is ready in BG Stats.": "est prête dans BG Stats.", "Open BG Stats on your phone, then scan this code.": "Ouvrez BG Stats sur votre téléphone puis scannez ce code.", "Open directly in BG Stats": "Ouvrir directement dans BG Stats", "Preparing export": "Préparation de l’export", "Preparing": "Préparation de", "games…": "parties…", "Export failed.": "L’export a échoué.", "Invalid number": "Numéro invalide", "Enter a game number containing digits only.": "Saisissez un numéro de partie composé uniquement de chiffres.", "Invalid username": "Pseudo invalide", "Enter a valid Hanab Live username.": "Saisissez un pseudo Hanab Live valide.", "History unavailable": "Historique indisponible", "No game selected": "Aucune partie sélectionnée", "Select at least one game to import.": "Sélectionnez au moins une partie à importer.", "Expired link": "Lien expiré", "This share link is no longer available.": "Ce lien de partage n’est plus disponible.", "Select games": "Sélectionner des parties"
+      "home": "accueil", "Import a game": "Importer une partie", "Enter a Hanab Live game number to generate a BG Stats QR code.": "Entrez le numéro d’une partie Hanab Live pour générer un QR code BG Stats.", "Game number": "Numéro de partie", "Show QR code": "Afficher le QR", "The QR code will contain the game data, ready to import.": "Le QR code contiendra les données de la partie, prêtes à importer.", "Import multiple games": "Importer plusieurs parties", "Your Hanab Live username": "Votre pseudo Hanab Live", "View history": "Voir l’historique", "Select the games to import into BG Stats.": "Sélectionnez ensuite les parties à importer dans BG Stats.", "Download everything": "Tout télécharger", "Hanab Live username": "Pseudo Hanab Live", "Since": "Depuis le", "Download all games": "Télécharger toutes les parties", "Leave the date empty to include your entire history.": "Laissez la date vide pour inclure tout l’historique.", "Import games from": "Pour importer les parties", "into the": "dans l’application", "Your latest games": "Vos dernières parties", "No games found for this username.": "Aucune partie trouvée pour ce pseudo.", "Select all": "Tout sélectionner", "Download all": "Tout télécharger", "Export selection": "Exporter la sélection", "game selected.": "partie sélectionnée.", "games selected.": "parties sélectionnées.", "Deselect all": "Tout désélectionner", "Scan to import": "Scannez pour importer", "is ready in BG Stats.": "est prête dans BG Stats.", "Open BG Stats on your phone, then scan this code.": "Ouvrez BG Stats sur votre téléphone puis scannez ce code.", "Open directly in BG Stats": "Ouvrir directement dans BG Stats", "Preparing export": "Préparation de l’export", "Preparing": "Préparation de", "games…": "parties…", "Export failed.": "L’export a échoué.", "Invalid number": "Numéro invalide", "Enter a game number containing digits only.": "Saisissez un numéro de partie composé uniquement de chiffres.", "Invalid username": "Pseudo invalide", "History unavailable": "Historique indisponible", "No game selected": "Aucune partie sélectionnée", "Select at least one game to import.": "Sélectionnez au moins une partie à importer.", "Expired link": "Lien expiré", "This share link is no longer available.": "Ce lien de partage n’est plus disponible.", "Select games": "Sélectionner des parties", "Hanab server": "Serveur Hanab", "Choose the Hanab Live server used for imports and history.": "Choisissez le serveur Hanab Live utilisé pour les imports et l’historique.", "Hanab Live URL": "URL Hanab Live", "Save": "Enregistrer", "Back to import": "Retour à l’import", "Configure server": "Configurer le serveur"
     }
   };
   window.applyLocale = () => {
@@ -172,7 +224,7 @@ function page(content: string, title = SITE_NAME): Response {
   );
 }
 
-function homePage(): Response {
+function homePage(baseUrl: string): Response {
   return page(`<main>
   ${siteBrand()}
   <section class="card">
@@ -204,7 +256,7 @@ function homePage(): Response {
       </div>
       <p id="since-hint" class="hint">Leave the date empty to include your entire history.</p>
     </form>
-    <p class="hint service-hint">Import games from <a class="plain-link" href="https://hanab.live">hanab.live</a> into the <a class="plain-link" href="https://www.bgstatsapp.com/">BG Stats</a> app</p>
+    <p class="hint service-hint">Import games from <a class="plain-link" href="${escapeHtml(baseUrl)}">${escapeHtml(baseUrl)}</a> into the <a class="plain-link" href="https://www.bgstatsapp.com/">BG Stats</a> app · <a class="plain-link" href="/settings">Configure server</a></p>
   </section>
 </main>`);
 }
@@ -357,6 +409,20 @@ export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     const url = new URL(request.url);
     if (request.method !== "GET") {
+      if (request.method === "POST" && url.pathname === "/settings") {
+        const form = await request.formData();
+        const baseUrl = normalizeHanabBaseUrl(String(form.get("baseUrl") ?? ""));
+        if (baseUrl === undefined) {
+          return settingsPage(String(form.get("baseUrl") ?? ""), "Enter an http(s) URL without a path, query, or credentials.");
+        }
+        return new Response(null, {
+          status: 303,
+          headers: {
+            location: "/",
+            "set-cookie": `${HANAB_BASE_URL_COOKIE}=${encodeURIComponent(baseUrl)}; Max-Age=${HANAB_BASE_URL_MAX_AGE}; Path=/; SameSite=Lax`,
+          },
+        });
+      }
       if (request.method === "POST" && url.pathname === "/share") {
         let plays: unknown;
         try {
@@ -389,7 +455,11 @@ export default {
     }
 
     if (url.pathname === "/") {
-      return homePage();
+      return homePage(configuredHanabBaseUrl(request));
+    }
+
+    if (url.pathname === "/settings") {
+      return settingsPage(configuredHanabBaseUrl(request));
     }
 
     if (url.pathname === "/import") {
@@ -408,7 +478,7 @@ export default {
         return jsonError("Invalid history parameters.", 400);
       }
       try {
-        return Response.json({ games: await getHanabHistory(username, offset, HISTORY_PAGE_SIZE) });
+        return Response.json({ games: await getHanabHistory(username, offset, HISTORY_PAGE_SIZE, configuredHanabBaseUrl(request)) });
       } catch (error) {
         const message = error instanceof Error ? error.message : "Unable to load history.";
         return jsonError(message, 502);
@@ -421,7 +491,7 @@ export default {
         return page(`<main>${siteBrand()}<section class="card"><h1>Invalid username</h1><p class="error">Enter a valid Hanab Live username.</p></section></main>`, "Invalid username");
       }
       try {
-        return historyPage(username, await getHanabHistory(username, 0, HISTORY_PAGE_SIZE));
+        return historyPage(username, await getHanabHistory(username, 0, HISTORY_PAGE_SIZE, configuredHanabBaseUrl(request)));
       } catch (error) {
         const message = error instanceof Error ? error.message : "Unable to load history.";
         return page(`<main>${siteBrand()}<section class="card"><h1>History unavailable</h1><p class="error">${escapeHtml(message)}</p></section></main>`, "History unavailable");
@@ -452,7 +522,7 @@ export default {
     if (exportDataMatch !== null) {
       const gameId = Number(exportDataMatch[1]);
       try {
-        const { replay, summary } = await getHanabGame(gameId);
+        const { replay, summary } = await getHanabGame(gameId, configuredHanabBaseUrl(request));
         return Response.json(createBgStatsPlay(gameId, replay, summary), {
           headers: { "cache-control": "private, max-age=300" },
         });
@@ -487,7 +557,7 @@ export default {
 
     const gameId = Number(match[1]);
     try {
-      const { replay, summary } = await getHanabGame(gameId);
+      const { replay, summary } = await getHanabGame(gameId, configuredHanabBaseUrl(request));
       return importPage(gameId, createBgStatsUrl(gameId, replay, summary));
     } catch (error) {
       const message = error instanceof Error ? error.message : "Import failed.";
