@@ -1,5 +1,5 @@
-import { createBgStatsExportFile, createBgStatsUrl, createBgStatsPlay, type BgStatsPlay } from "./bgstats.ts";
-import { DEFAULT_HANAB_BASE_URL, getHanabGame, getHanabGames, getHanabHistory, type HanabGameSummary } from "./hanab.ts";
+import { createBgStatsExportFile, createBgStatsUrl, createBgStatsPlay, validateBgStatsPlays } from "./bgstats.ts";
+import { DEFAULT_HANAB_BASE_URL, getHanabGame, getHanabGames, getHanabHistory, HanabRequestError, type HanabGameSummary } from "./hanab.ts";
 import { createQrSvg } from "./qr.ts";
 
 const GAME_PATH = /^\/import\/(\d+)$/u;
@@ -8,6 +8,7 @@ const SHARE_PATH = /^\/share\/([a-f0-9-]+)$/u;
 const HISTORY_DATA_PATH = "/history/data";
 type WorkerEnv = { readonly SHARE_KV: KVNamespace };
 const HISTORY_PAGE_SIZE = 100;
+const MAX_EXPORT_GAMES = 1000;
 const MAX_SHARE_BYTES = 20 * 1024 * 1024;
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
 const HANAB_BASE_URL_COOKIE = "hanab_base_url";
@@ -447,16 +448,20 @@ export default {
         });
       }
       if (request.method === "POST" && url.pathname === "/share") {
+        const contentLength = request.headers.get("content-length");
+        if (contentLength !== null && (!/^\d+$/u.test(contentLength) || Number(contentLength) > MAX_SHARE_BYTES)) {
+          return jsonError("The export is too large to share.", 413);
+        }
         let plays: unknown;
         try {
           plays = await request.json();
         } catch {
           return jsonError("Invalid export file.", 400);
         }
-        if (!Array.isArray(plays) || plays.length === 0) {
-          return jsonError("The selection must contain at least one game.", 400);
+        if (!validateBgStatsPlays(plays)) {
+          return jsonError("Invalid export file.", 400);
         }
-        const exportFile = createBgStatsExportFile(plays as readonly BgStatsPlay[]);
+        const exportFile = createBgStatsExportFile(plays);
         if (new TextEncoder().encode(exportFile).byteLength > MAX_SHARE_BYTES) {
           return jsonError("The export is too large to share.", 413);
         }
@@ -475,7 +480,7 @@ export default {
         } catch {
           return jsonError("Invalid export request.", 400);
         }
-        if (!Array.isArray(payload.gameIds) || !Array.isArray(payload.summaries) || payload.gameIds.length === 0 || payload.gameIds.length > 100) {
+        if (!Array.isArray(payload.gameIds) || !Array.isArray(payload.summaries) || payload.gameIds.length === 0 || payload.gameIds.length > MAX_EXPORT_GAMES) {
           return jsonError("Invalid export request.", 400);
         }
         const gameIds = [...new Set(payload.gameIds)].filter((gameId): gameId is number => typeof gameId === "number" && Number.isSafeInteger(gameId) && gameId >= 0);
@@ -488,7 +493,11 @@ export default {
           return Response.json({ plays: games.map(({ gameId, replay, summary }) => createBgStatsPlay(gameId, replay, summary)) });
         } catch (error) {
           const message = error instanceof Error ? error.message : "Export unavailable.";
-          return jsonError(message, 502);
+          const status = error instanceof HanabRequestError && error.status === 429 ? 429 : 502;
+          const headers = error instanceof HanabRequestError && error.retryAfterSeconds !== undefined
+            ? { "retry-after": String(error.retryAfterSeconds) }
+            : undefined;
+          return new Response(JSON.stringify({ error: message }), { status, headers: { "content-type": "application/json", ...headers } });
         }
       }
       return jsonError("Only GET is supported.", 405);
@@ -558,7 +567,7 @@ export default {
         }
         return bulkExportPage([], username, true, since);
       }
-      const gameIds = [...new Set(url.searchParams.getAll("gameId"))].filter((id) => /^\d+$/u.test(id)).slice(0, 100).map(Number);
+      const gameIds = [...new Set(url.searchParams.getAll("gameId"))].filter((id) => /^\d+$/u.test(id)).slice(0, MAX_EXPORT_GAMES).map(Number);
       if (gameIds.length === 0) {
         return page(`<main>${siteBrand()}<section class="card"><h1>No game selected</h1><p class="error">Select at least one game to import.</p></section></main>`, "No selection");
       }

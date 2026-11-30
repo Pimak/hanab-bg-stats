@@ -35,6 +35,79 @@ export interface BgStatsPlay {
   readonly players: readonly BgStatsPlayer[];
 }
 
+const MAX_BG_STATS_PLAYS = 1000;
+const MAX_BG_STATS_PLAYERS = 5;
+const MAX_BG_STATS_TEXT_LENGTH = 1_000;
+const PLAY_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/u;
+
+type RecordValue = Record<string, unknown>;
+
+function isRecord(value: unknown): value is RecordValue {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isText(value: unknown, maxLength = MAX_BG_STATS_TEXT_LENGTH): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= maxLength && !/[\u0000-\u001f\u007f]/u.test(value);
+}
+
+function isIdentifier(value: unknown): value is string {
+  return isText(value, 200) && /^[\p{L}\p{N}._:-]+$/u.test(value);
+}
+
+function isComment(value: unknown): value is string {
+  return typeof value === "string"
+    && value.length > 0
+    && value.length <= 4_000
+    && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value);
+}
+
+function isPlayDate(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const match = PLAY_DATE_PATTERN.exec(value);
+  if (match === null) return false;
+  const [, year, month, day, hour, minute, second] = match;
+  const date = new Date(`${year}-${month}-${day}T${hour}:${minute}:${second}.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 19).replace("T", " ") === value;
+}
+
+function isSafeNumber(value: unknown, minimum = 0, maximum = Number.MAX_SAFE_INTEGER): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= minimum && value <= maximum;
+}
+
+export function validateBgStatsPlays(value: unknown): value is readonly BgStatsPlay[] {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_BG_STATS_PLAYS) return false;
+  return value.every((play) => {
+    if (!isRecord(play)
+      || !isText(play.sourceName)
+      || !isIdentifier(play.sourcePlayId)
+      || !isPlayDate(play.playDate)
+      || !isText(play.location)
+      || !isText(play.board)
+      || !isRecord(play.game)
+      || !isText(play.game.name)
+      || !isIdentifier(play.game.sourceGameId)
+      || !isSafeNumber(play.game.bggId, 1)
+      || typeof play.game.highestWins !== "boolean"
+      || typeof play.game.noPoints !== "boolean"
+      || !Array.isArray(play.players)
+      || play.players.length === 0
+      || play.players.length > MAX_BG_STATS_PLAYERS
+      || (play.durationMin !== undefined && !isSafeNumber(play.durationMin, 1, 24 * 60))
+      || (play.comments !== undefined && !isComment(play.comments))) {
+      return false;
+    }
+
+    const players = play.players;
+    return players.every((player) => isRecord(player)
+      && isText(player.name, 200)
+      && isIdentifier(player.sourcePlayerId)
+      && typeof player.startPlayer === "boolean"
+      && typeof player.winner === "boolean"
+      && isSafeNumber(player.score, 0, 100)
+      && (player.rank === undefined || isSafeNumber(player.rank, 1, players.length)));
+  });
+}
+
 function formatUtcDate(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {

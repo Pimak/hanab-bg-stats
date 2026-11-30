@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { getHanabGame, getHanabGames, getHanabHistory } from "../src/hanab.ts";
+import { getHanabGame, getHanabGames, getHanabHistory, HanabRequestError } from "../src/hanab.ts";
 
 const originalFetch = globalThis.fetch;
 
@@ -75,6 +75,70 @@ describe("Hanab Live variant names", () => {
 });
 
 describe("Hanab Live history", () => {
+  test("uses cautious Cloudflare cache TTLs and never caches upstream errors", async () => {
+    const requests: Array<{ init?: RequestInit }> = [];
+    globalThis.fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push({ init });
+      return new Response(JSON.stringify({ games: [] }), { status: 503 });
+    }) as typeof fetch;
+
+    await expect(getHanabHistory("CacheUser", 0, 100, "https://cache-policy.example.test")).rejects.toThrow("HTTP 503");
+    await expect(getHanabHistory("CacheUser", 0, 100, "https://cache-policy.example.test")).rejects.toThrow("HTTP 503");
+
+    expect(requests).toHaveLength(2);
+    expect(requests[0]?.init).toMatchObject({
+      cf: { cacheTtlByStatus: { "200-299": 300, "400-599": -1 } },
+    });
+  });
+
+  test("retries a rate-limited request and honors Retry-After", async () => {
+    let attempts = 0;
+    globalThis.fetch = vi.fn(async () => {
+      attempts += 1;
+      if (attempts === 1) return new Response(null, { status: 429, headers: { "retry-after": "0" } });
+      return Response.json({ games: [] });
+    }) as typeof fetch;
+
+    await expect(getHanabHistory("Alice", 0, 100, "https://hanab.example.test")).resolves.toEqual([]);
+    expect(attempts).toBe(2);
+  });
+
+  test("fails explicitly after repeated rate limits", async () => {
+    globalThis.fetch = vi.fn(async () => new Response(null, { status: 429, headers: { "retry-after": "0" } })) as typeof fetch;
+
+    await expect(getHanabHistory("Alice", 0, 100, "https://hanab.example.test")).rejects.toMatchObject<Partial<HanabRequestError>>({
+      name: "HanabRequestError",
+      status: 429,
+    });
+  });
+
+  test("limits concurrent replay downloads while preserving order", async () => {
+    let active = 0;
+    let maxActive = 0;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      active -= 1;
+      const gameId = Number(new URL(String(input)).pathname.split("/").pop());
+      return Response.json({ playerNames: [`Player ${gameId}`] });
+    }) as typeof fetch;
+
+    const gameIds = Array.from({ length: 13 }, (_, index) => index + 1);
+    const summaries = gameIds.map((gameId) => ({
+      gameId,
+      options: { variantId: 0 },
+      score: 25,
+      endCondition: "normal",
+      startedAt: "2026-11-27T12:00:00.000Z",
+      finishedAt: "2026-11-27T12:42:00.000Z",
+    }));
+    const games = await getHanabGames(gameIds, summaries, "https://hanab.example.test");
+
+    expect(maxActive).toBeLessThanOrEqual(6);
+    expect(games.map(({ gameId }) => gameId)).toEqual(gameIds);
+  });
+
   test("loads the requested history page", async () => {
     const requestedUrls: URL[] = [];
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
