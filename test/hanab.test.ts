@@ -58,7 +58,9 @@ describe("Hanab Live variant names", () => {
             finishedAt: "2026-11-27T12:42:00.000Z",
           }] });
         }
-        if (url.pathname === "/api/v1/variants") return Response.json({ "0": "No Variant" });
+        if (url.pathname === "/api/v1/variants-full") {
+          return Response.json({ "0": { name: "No Variant", maxScore: 25 } });
+        }
         throw new Error(`Unexpected URL: ${url.toString()}`);
       }),
     );
@@ -92,6 +94,9 @@ describe("Hanab Live history", () => {
               finishedAt: "2026-11-27T12:42:00.000Z",
             }],
           });
+        }
+        if (url.pathname === "/api/v1/variants-full") {
+          return Response.json({ "2": { name: "Rainbow (5 Suits)", maxScore: 25 } });
         }
         throw new Error(`Unexpected URL: ${url}`);
       }),
