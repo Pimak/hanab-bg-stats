@@ -1,36 +1,21 @@
 export const DEFAULT_HANAB_BASE_URL = "https://hanab.live";
 
-export interface HanabVariant {
-  readonly name: string;
-  readonly maxScore: number;
-}
-
-type HanabVariants = Readonly<Record<string, HanabVariant>>;
-
-const VARIANTS_CACHE_TTL_SECONDS = 86_400;
 const HISTORY_CACHE_TTL_SECONDS = 300;
 const REPLAY_CACHE_TTL_SECONDS = 300;
 
-type CachePolicy = "variants" | "history" | "replay";
+type CachePolicy = "history" | "replay";
 const cacheTtlByPolicy: Record<CachePolicy, number> = {
-  variants: VARIANTS_CACHE_TTL_SECONDS,
   history: HISTORY_CACHE_TTL_SECONDS,
   replay: REPLAY_CACHE_TTL_SECONDS,
 };
 
-interface CachedVariants {
-  readonly expiresAt: number;
-  readonly promise: Promise<HanabVariants>;
-}
-
-const variantsPromises = new Map<string, CachedVariants>();
-
 export interface HanabExport {
   readonly playerNames: readonly string[];
   readonly options?: {
-    readonly variantId: number;
+    readonly variantId?: number;
     readonly variantName?: string;
     readonly maxScore?: number;
+    readonly variantRecipe?: string;
   };
   readonly seed?: string;
 }
@@ -51,7 +36,19 @@ export interface HanabGameSummary {
 }
 
 interface GamePage {
-  readonly games: readonly HanabGameSummary[];
+  readonly games: readonly RawHanabGameSummary[];
+}
+
+interface RawHanabGameSummary extends Omit<HanabGameSummary, "options"> {
+  readonly options: {
+    readonly variantId?: number;
+    readonly variantName?: string;
+    readonly maxScore?: number;
+    readonly variantRecipe?: string;
+  };
+  readonly variantName?: string;
+  readonly maxScore?: number;
+  readonly seed?: string;
 }
 
 export class HanabRequestError extends Error {
@@ -69,6 +66,26 @@ export class HanabRequestError extends Error {
 const MAX_429_RETRIES = 3;
 const MAX_RETRY_AFTER_MS = 30_000;
 const REPLAY_CONCURRENCY = 6;
+
+function variantIdFromSeed(seed: string | undefined): number {
+  const match = /^p\d+v(\d+)/u.exec(seed ?? "");
+  return match === null ? 0 : Number(match[1]);
+}
+
+function normalizeGameSummary(summary: RawHanabGameSummary): HanabGameSummary {
+  return {
+    ...summary,
+    options: {
+      variantId: summary.options.variantId ?? variantIdFromSeed(summary.seed),
+      ...(summary.options.variantName === undefined && summary.variantName === undefined
+        ? {}
+        : { variantName: summary.options.variantName ?? summary.variantName }),
+      ...(summary.options.maxScore === undefined && summary.maxScore === undefined
+        ? {}
+        : { maxScore: summary.options.maxScore ?? summary.maxScore }),
+    },
+  };
+}
 
 function retryAfterMs(value: string | null, now = Date.now()): number | undefined {
   if (value === null) return undefined;
@@ -122,42 +139,6 @@ async function getHanabReplay(gameId: number, baseUrl: string): Promise<HanabExp
   return getJson<HanabExport>(new URL(`/export/${gameId}`, baseUrl), "replay");
 }
 
-async function getVariants(baseUrl: string): Promise<HanabVariants> {
-  const now = Date.now();
-  const cached = variantsPromises.get(baseUrl);
-  if (cached !== undefined && cached.expiresAt > now) return cached.promise;
-
-  const variantsPromise = getJson<HanabVariants>(
-      new URL("/api/v1/variants-full", baseUrl),
-      "variants",
-    );
-  variantsPromises.set(baseUrl, {
-    expiresAt: now + VARIANTS_CACHE_TTL_SECONDS * 1000,
-    promise: variantsPromise,
-  });
-  variantsPromise.catch(() => {
-    const current = variantsPromises.get(baseUrl);
-    if (current?.promise === variantsPromise) variantsPromises.delete(baseUrl);
-  });
-  return variantsPromise;
-}
-
-async function addVariantName(summary: HanabGameSummary, baseUrl: string): Promise<HanabGameSummary> {
-  const variants = await getVariants(baseUrl);
-  const variant = variants[String(summary.options.variantId)];
-  if (variant === undefined) {
-    throw new Error(`Hanab Live returned an unknown variant (${summary.options.variantId}).`);
-  }
-  return {
-    ...summary,
-    options: {
-      ...summary.options,
-      variantName: variant.name,
-      maxScore: variant.maxScore,
-    },
-  };
-}
-
 export async function getHanabGame(
   gameId: number,
   baseUrl = DEFAULT_HANAB_BASE_URL,
@@ -184,7 +165,7 @@ export async function getHanabGame(
     throw new Error("The game is not available in Hanab Live history.");
   }
 
-  return { replay, summary: await addVariantName(summary, baseUrl) };
+  return { replay, summary: normalizeGameSummary(summary) };
 }
 
 export async function getHanabGames(
@@ -231,5 +212,5 @@ export async function getHanabHistory(
   historyUrl.searchParams.set("limit", String(limit));
   historyUrl.searchParams.set("offset", String(offset));
   const page = await getJson<GamePage>(historyUrl, "history");
-  return Promise.all(page.games.map((game) => addVariantName(game, baseUrl)));
+  return page.games.map(normalizeGameSummary);
 }

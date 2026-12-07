@@ -11,24 +11,21 @@ describe("Hanab Live variant names", () => {
   test("adds the name returned by Hanab Live to the game summary", async () => {
     const fetchMock = vi.fn(async (input: URL) => {
       if (input.pathname === "/export/42") {
-        return Response.json({ playerNames: ["Alice"] });
+        return Response.json({ playerNames: ["Alice"], options: { variantRecipe: "r-y-g-b-ra" }, seed: "p1v2s1" });
       }
       if (input.pathname === "/api/v1/history/Alice") {
         return Response.json({
           games: [{
             gameId: 42,
-            options: { variantId: 2 },
+            options: { variantRecipe: "r-y-g-b-ra" },
+            variantName: "Rainbow (5 Suits)",
+            maxScore: 25,
+            seed: "p1v2s1",
             score: 25,
             endCondition: "normal",
             startedAt: "2026-11-27T12:00:00.000Z",
             finishedAt: "2026-11-27T12:42:00.000Z",
           }],
-        });
-      }
-      if (input.pathname === "/api/v1/variants-full") {
-        return Response.json({
-          "0": { name: "No Variant", maxScore: 25 },
-          "2": { name: "Rainbow (5 Suits)", maxScore: 25 },
         });
       }
       throw new Error(`Unexpected URL: ${input.toString()}`);
@@ -39,7 +36,8 @@ describe("Hanab Live variant names", () => {
 
     expect(summary.options.variantName).toBe("Rainbow (5 Suits)");
     expect(summary.options.maxScore).toBe(25);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(summary.options.variantId).toBe(2);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   test("uses a configured Hanab-compatible server", async () => {
@@ -51,15 +49,14 @@ describe("Hanab Live variant names", () => {
         if (url.pathname === "/api/v1/history/Bob") {
           return Response.json({ games: [{
             gameId: 7,
-            options: { variantId: 0 },
+          options: { variantId: 0 },
+          variantName: "No Variant",
+          maxScore: 25,
             score: 25,
             endCondition: "normal",
             startedAt: "2026-11-27T12:00:00.000Z",
             finishedAt: "2026-11-27T12:42:00.000Z",
           }] });
-        }
-        if (url.pathname === "/api/v1/variants-full") {
-          return Response.json({ "0": { name: "No Variant", maxScore: 25 } });
         }
         throw new Error(`Unexpected URL: ${url.toString()}`);
       }) as typeof fetch;
@@ -67,7 +64,6 @@ describe("Hanab Live variant names", () => {
     await getHanabGame(7, "https://hanab.example.test");
 
     expect(requestedOrigins).toEqual([
-      "https://hanab.example.test",
       "https://hanab.example.test",
       "https://hanab.example.test",
     ]);
@@ -149,15 +145,14 @@ describe("Hanab Live history", () => {
             games: [{
               gameId: 42,
               options: { variantId: 2 },
+              variantName: "Rainbow (5 Suits)",
+              maxScore: 25,
               score: 25,
               endCondition: "normal",
               startedAt: "2026-11-27T12:00:00.000Z",
               finishedAt: "2026-11-27T12:42:00.000Z",
             }],
           });
-        }
-        if (url.pathname === "/api/v1/variants-full") {
-          return Response.json({ "2": { name: "Rainbow (5 Suits)", maxScore: 25 } });
         }
         throw new Error(`Unexpected URL: ${url}`);
       }) as typeof fetch;
