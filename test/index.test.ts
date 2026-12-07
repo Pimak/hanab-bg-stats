@@ -50,6 +50,7 @@ describe("local QR codes", () => {
     expect(html).not.toContain("api.qrserver.com");
     expect(html).toContain("sharePayload.qrSvg");
     expect(html).toContain('role="img"');
+    expect(html).toContain("gameIds.slice");
   });
 
   test("encodes the exact payload in a valid local QR matrix", () => {
@@ -135,7 +136,7 @@ describe("share payload validation", () => {
     const response = await worker.fetch(new Request("https://example.test/share", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(Array.from({ length: 101 }, (_, index) => ({ ...validPlay, sourcePlayId: String(index) }))),
+      body: JSON.stringify(Array.from({ length: 1001 }, (_, index) => ({ ...validPlay, sourcePlayId: String(index) }))),
     }), env);
 
     expect(response.status).toBe(400);

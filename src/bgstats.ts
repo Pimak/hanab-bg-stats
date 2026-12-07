@@ -35,7 +35,7 @@ export interface BgStatsPlay {
   readonly players: readonly BgStatsPlayer[];
 }
 
-const MAX_BG_STATS_PLAYS = 100;
+const MAX_BG_STATS_PLAYS = 1000;
 const MAX_BG_STATS_PLAYERS = 5;
 const MAX_BG_STATS_TEXT_LENGTH = 1_000;
 const PLAY_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/u;

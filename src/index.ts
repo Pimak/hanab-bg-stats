@@ -9,6 +9,7 @@ const HISTORY_DATA_PATH = "/history/data";
 type WorkerEnv = { readonly SHARE_KV: KVNamespace };
 const HISTORY_PAGE_SIZE = 100;
 const MAX_EXPORT_GAMES = 1000;
+const EXPORT_BATCH_SIZE = 40;
 const MAX_SHARE_BYTES = 20 * 1024 * 1024;
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
 const HANAB_BASE_URL_COOKIE = "hanab_base_url";
@@ -411,11 +412,15 @@ export function bulkExportPage(
       if (loadAll) gameIds = await loadAllGameIds();
       if (gameIds.length === 0) throw new Error("No games found in this history.");
       await loadSelectedHistory();
-      status.textContent = "Preparing " + gameIds.length + " games…";
-      const exportResponse = await fetch("/export/data", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ gameIds, summaries: historyGames }) });
-      const exportPayload = await exportResponse.json();
-      if (!exportResponse.ok) throw new Error(exportPayload.error || "Export unavailable.");
-      const plays = exportPayload.plays;
+      const plays = [];
+      for (let start = 0; start < gameIds.length; start += ${EXPORT_BATCH_SIZE}) {
+        const batchGameIds = gameIds.slice(start, start + ${EXPORT_BATCH_SIZE});
+        status.textContent = "Preparing " + Math.min(start + batchGameIds.length, gameIds.length) + "/" + gameIds.length + " games…";
+        const exportResponse = await fetch("/export/data", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ gameIds: batchGameIds, summaries: historyGames }) });
+        const exportPayload = await exportResponse.json();
+        if (!exportResponse.ok) throw new Error(exportPayload.error || "Export unavailable.");
+        plays.push(...exportPayload.plays);
+      }
       const shareResponse = await fetch("/share", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(plays) });
       const sharePayload = await shareResponse.json();
       if (!shareResponse.ok) throw new Error(sharePayload.error || "Unable to create the share link.");
@@ -480,7 +485,7 @@ export default {
         } catch {
           return jsonError("Invalid export request.", 400);
         }
-        if (!Array.isArray(payload.gameIds) || !Array.isArray(payload.summaries) || payload.gameIds.length === 0 || payload.gameIds.length > MAX_EXPORT_GAMES) {
+        if (!Array.isArray(payload.gameIds) || !Array.isArray(payload.summaries) || payload.gameIds.length === 0 || payload.gameIds.length > EXPORT_BATCH_SIZE) {
           return jsonError("Invalid export request.", 400);
         }
         const gameIds = [...new Set(payload.gameIds)].filter((gameId): gameId is number => typeof gameId === "number" && Number.isSafeInteger(gameId) && gameId >= 0);
